@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<!--
+  docs/mockups/hotkey-settings-demo.html
+  need 556 · ui-ux-designer · 2026-11-30（v2：二次澄清后动作集收窄为 2 项——主窗开关 + 终端直达）
+  ⚠️ demo 仅视觉校准，不是实现蓝图。参数权威来源 = docs/mockups/hotkey-settings-design.md
+  自包含单文件：无外部依赖、浏览器直开。可演示：
+  录制控件六态（按键实时捕获、修饰键反白、退格清除、Esc 取消、
+  Enter 确认、无效组合报红）/ 冲突四样例（应用内双按钮覆盖、既有页面绑定 CmdF、Win OS 硬提示、
+  mac 自身冲突）/ mac 权限三态条与引导卡（降级出口）/ 终端模块禁用行（40% 透明 + 角标 + toast）/
+  重启用冲突提示 / 恢复默认确认卡 / 深浅主题 / Win·mac 键帽与默认组合 / 1200·1000·820 三档宽。
+-->
+<html lang="zh-CN" class="theme-dark">
+<head>
+<meta charset="UTF-8">
+<title>need556 快捷键区视觉设计 · demo</title>
+<style>
+  /* token（src/core/theme.cpp 实测值，深/浅两套；字段名见 src/core/theme.h） */
+  html.theme-dark {
+    --bg:#1A1816; --surface:rgba(35,33,32,.96); --surface-solid:#232120;
+    --elevated:#2C2A28; --hover:#353231; --active:#3E3B39;
+    --primary:#36D399; --primary-hover:#2EC48F; --primary-down:#23B07F;
+    --primary-soft:#0D3326; --primary-text:#36D399; --on-accent:#06251A;
+    --text-1:#FAF9F5; --text-2:#C9C5BD; --text-3:#9A948A; --text-dis:#908A82;
+    --border:#3A3735; --border-muted:#2A2826;
+    --success:#34D399; --success-text:#34D399;
+    --warning:#FBBF24; --warning-text:#FBBF24;
+    --error:#F87171; --error-text:#F87171; --info:#60A5FA;
+    --shadow:0 3px 6px rgba(0,0,0,.25),0 1px 2px rgba(0,0,0,.18);
+  }
+  html.theme-light {
+    --bg:#F5FAF7; --surface:rgba(255,255,255,.94); --surface-solid:#FFFFFF;
+    --elevated:#FFFFFF; --hover:#EEF6F1; --active:#E2F0E8;
+    --primary:#07C160; --primary-hover:#06AD56; --primary-down:#059048;
+    --primary-soft:#E8F8EE; --primary-text:#157A4E; --on-accent:#06251A;
+    --text-1:#1F2937; --text-2:#4B5563; --text-3:#6B6D80; --text-dis:#6B6D80;
+    --border:#E5E7EB; --border-muted:#F3F4F6;
+    --success:#10B981; --success-text:#157E4E;
+    --warning:#F59E0B; --warning-text:#B45309;
+    --error:#EF4444; --error-text:#B91C1C; --info:#3B82F6;
+    --shadow:0 3px 6px rgba(0,0,0,.04),0 1px 2px rgba(0,0,0,.02);
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+         background:#23262a; color:var(--text-1); font-size:14px; overflow:hidden auto; }
+
+  /* 顶部工具条（demo 控制层，非产品 UI） */
+  .toolbar { position:sticky; top:0; z-index:60; display:flex; align-items:center; flex-wrap:wrap; gap:10px;
+             padding:10px 16px; background:#191c20; color:#cfd6dd; border-bottom:1px solid #34383d; font-size:12px; }
+  .toolbar b { color:#fff; font-weight:600; }
+  .toolbar .note { color:#8d949c; }
+  .tb-group { display:flex; align-items:center; gap:4px; }
+  .tb-label { color:#8d949c; margin-right:2px; }
+  .tb-btn { padding:4px 10px; font-size:12px; color:#cfd6dd; background:#262a2f; border:1px solid #3a3f45;
+            border-radius:6px; cursor:pointer; user-select:none;
+            transition:background .12s ease-out,transform .18s cubic-bezier(.34,1.56,.64,1); }
+  .tb-btn:hover { background:#31363c; }
+  .tb-btn:active { transform:scale(.96); }
+  .tb-btn.on { background:var(--primary); border-color:var(--primary); color:#08281a; font-weight:600; }
+
+  /* 模拟应用窗 */
+  .stage { display:flex; justify-content:center; padding:18px 16px 48px; }
+  .app-shell { resize:horizontal; overflow:hidden; display:flex; justify-content:center; }
+  .app { width:1200px; min-width:620px; max-width:1600px; height:720px; display:flex; flex-direction:column;
+         background:var(--bg); border:1px solid #34383d; border-radius:10px; overflow:hidden;
+         transition:background .15s ease-out; }
+  .body-row { display:flex; flex:1; min-height:0; }
+  .sidebar { width:200px; flex:none; background:var(--surface-solid); border-right:1px solid var(--border); padding:10px 8px; }
+  .sb-brand { font-size:14px; font-weight:700; color:var(--primary-text); padding:8px 10px 14px; }
+  .sb-item { display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; color:var(--text-2); font-size:13px; margin-bottom:2px; }
+  .sb-item.on { background:var(--hover); color:var(--text-1); font-weight:600; box-shadow:inset 2px 0 0 var(--primary); }
+  .sb-item.out { opacity:.45; }
+  .sb-sep { height:1px; background:var(--border-muted); margin:8px 10px; }
+
+  .page { flex:1; min-width:0; display:flex; flex-direction:column; padding:0 12px 12px; overflow:hidden auto; }
+  .page::-webkit-scrollbar { width:0; height:0; }
+  .page-header { height:40px; display:flex; align-items:center; font-size:17px; font-weight:600; color:var(--text-1); flex:none; }
+  .tabs { display:flex; gap:4px; height:40px; flex:none; }
+  .tab { padding:0 16px; display:flex; align-items:center; font-size:14px; color:var(--text-2); cursor:pointer;
+         position:relative; user-select:none; transition:transform .18s cubic-bezier(.34,1.56,.64,1); }
+  .tab:active { transform:scale(.965); }
+  .tab.on { color:var(--text-1); font-weight:600; }
+  .tab.on::after { content:""; position:absolute; left:16px; right:16px; bottom:4px; height:2px; background:var(--primary); border-radius:1px; }
+  .tab.off { color:var(--text-dis); cursor:default; }
+
+  /* 卡片基件 */
+  .card { position:relative; background:var(--surface); border:1px solid var(--border); border-radius:14px;
+          box-shadow:var(--shadow); padding:28px; margin-bottom:20px; }
+  .card-title { font-size:19px; font-weight:600; color:var(--text-1); line-height:22px; }
+  .card-desc { font-size:12px; color:var(--text-3); line-height:16px; margin-top:2px; }
+
+  /* 模块开关卡（联动迷你版，仅终端模块） */
+  .mod-row { display:flex; align-items:center; height:48px; border-radius:10px; padding:0 8px; }
+  .mod-row:hover { background:var(--hover); }
+  .mod-name { flex:1; font-size:15px; line-height:24px; }
+  .mod-name .u { color:var(--text-3); font-size:12px; font-weight:500; }
+
+  /* switch */
+  .sw { position:relative; width:40px; height:22px; border-radius:999px; border:none; cursor:pointer; flex:none;
+        background:var(--border); transition:background .2s ease-in-out; }
+  .sw::after { content:""; position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:999px;
+               background:#fff; transition:left .2s ease-in-out; }
+  .sw.on { background:var(--primary); }
+  .sw.on::after { left:20px; }
+
+  /* 快捷键卡 */
+  .hk-head { display:flex; align-items:flex-start; gap:12px; }
+  .hk-head .t { flex:1; }
+  .hk-desc { font-size:12px; line-height:16px; color:var(--text-2); margin-top:4px; }
+  .hk-desc.off { color:var(--text-3); }
+
+  /* mac 权限状态条 */
+  .perm { display:flex; align-items:center; gap:8px; height:36px; border-radius:10px; padding:0 14px; margin-top:12px;
+          font-size:13px; line-height:20px; transition:background .2s ease-in-out,color .2s ease-in-out; }
+  .perm .dot { width:8px; height:8px; border-radius:999px; flex:none; }
+  .perm .act { margin-left:auto; font-size:12px; border:none; background:none; cursor:pointer; text-decoration:underline; color:inherit; }
+  .perm.ok { background:color-mix(in srgb,var(--success) 10%,transparent); color:var(--success-text); }
+  .perm.ok .dot { background:var(--success); }
+  .perm.warn { background:color-mix(in srgb,var(--warning) 10%,transparent); color:var(--warning-text); }
+  .perm.warn .dot { background:var(--warning); }
+  .perm.info { background:color-mix(in srgb,var(--info) 10%,transparent); color:var(--text-2); }
+  .perm.info .dot { background:var(--info); }
+  .perm.info .act { color:var(--info); }
+
+  /* 动作列表 */
+  .grp { font-size:12px; line-height:16px; color:var(--text-3); font-weight:500; margin:24px 0 8px; }
+  .grp:first-child { margin-top:24px; }
+  .row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; column-gap:12px; align-items:center;
+         min-height:48px; border-radius:10px; transition:background .15s ease-out,opacity .2s ease-out; }
+  .row:hover { background:var(--hover); }
+  .row > .name { font-size:15px; line-height:24px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .badge { display:inline-block; font-size:11px; line-height:16px; padding:1px 8px; border-radius:999px;
+                border:1px solid var(--border); color:var(--text-3); margin-left:8px; vertical-align:2px; white-space:nowrap; }
+  .row.disabled { opacity:.4; }
+  .row.disabled:hover { background:transparent; }
+
+  /* 组合显示框 */
+  .combo { display:flex; align-items:center; gap:4px; height:36px; width:216px; border:1px solid var(--border);
+           border-radius:10px; padding:0 10px; background:transparent; font:inherit; color:var(--text-1); cursor:pointer;
+           transition:border-color .15s ease-out,background .15s ease-out,box-shadow .15s ease-out; }
+  .combo:hover:not(:disabled) { background:var(--hover); }
+  .combo:disabled { cursor:default; }
+  .combo.rec { border-color:var(--primary); border-width:1.5px; background:var(--primary-soft);
+               box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 14%,transparent); }
+  .combo.invalid { border-color:var(--error); background:color-mix(in srgb,var(--error) 10%,transparent); }
+  .combo .empty { color:var(--text-3); font-size:13px; line-height:24px; }
+  .combo .wait { color:var(--text-2); font-size:13px; line-height:24px; flex:1; }
+  .combo .esc { color:var(--text-3); font-size:12px; line-height:16px; }
+  .keycap { height:24px; line-height:24px; padding:0 8px; border-radius:6px; font-size:13px;
+            background:var(--elevated); border:1px solid var(--border-muted); color:var(--text-1); white-space:nowrap;
+            transition:background .15s ease-out,color .15s ease-out,border-color .15s ease-out; }
+  .keycap.hl { background:var(--primary); border-color:var(--primary); color:var(--on-accent); font-weight:600; }
+
+  /* 行按钮 */
+  .btns { display:flex; gap:8px; }
+  .btn { height:32px; padding:0 14px; border-radius:10px; border:none; cursor:pointer; font-size:14px;
+         font-family:inherit; background:transparent; color:var(--primary-text);
+         transition:background .15s ease-out,color .15s ease-out,transform .18s cubic-bezier(.34,1.56,.64,1),opacity .2s ease-out; }
+  .btn:hover { background:var(--primary-soft); }
+  .btn:active { transform:scale(.96); }
+  .btn.sec { color:var(--text-2); }
+  .btn.sec:hover { background:var(--hover); color:var(--text-1); }
+  .btn.muted { opacity:.35; cursor:default; }
+  .btn.sm { height:24px; padding:0 10px; font-size:12px; border-radius:6px; }
+
+  /* 提示槽（行内红字位） */
+  .slot { grid-column:1/-1; display:flex; align-items:center; gap:8px; font-size:12px; line-height:16px;
+          color:var(--error-text); padding-bottom:2px; animation:slotIn .16s ease-out; }
+  .slot .dot { width:6px; height:6px; border-radius:999px; background:var(--error); flex:none; }
+  .slot .fill { flex:1; }
+  @keyframes slotIn { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+
+  /* 卡底 */
+  .card-foot { display:flex; margin-top:24px; }
+
+  /* 弹层（引导卡/确认卡） */
+  .scrim { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:70; display:flex; align-items:center;
+           justify-content:center; animation:fadeIn .15s ease-out; }
+  .modal { width:440px; background:var(--elevated); border-radius:14px; padding:28px;
+           box-shadow:0 12px 32px rgba(0,0,0,.35); animation:popIn .15s ease-out; }
+  .modal h3 { font-size:19px; font-weight:600; line-height:24px; }
+  .modal p { font-size:14px; line-height:22px; color:var(--text-2); margin-top:12px; }
+  .modal .note { font-size:12px; line-height:16px; color:var(--text-3); margin-top:10px; }
+  .modal .primary { width:100%; height:40px; border:none; border-radius:10px; margin-top:20px; cursor:pointer;
+                    background:var(--primary); color:var(--on-accent); font-size:15px; font-weight:600; font-family:inherit;
+                    transition:background .15s ease-out,transform .18s cubic-bezier(.34,1.56,.64,1); }
+  .modal .primary:hover { background:var(--primary-hover); }
+  .modal .primary:active { transform:scale(.98); }
+  .modal .ghost { display:block; border:none; background:none; cursor:pointer; margin:12px auto 0;
+                  font-size:13px; color:var(--primary-text); font-family:inherit; }
+  .modal .ghost:hover { text-decoration:underline; }
+  .modal .foot { display:flex; justify-content:flex-end; gap:8px; margin-top:20px; }
+  @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+  @keyframes popIn { from { opacity:0; transform:scale(.97); } to { opacity:1; transform:none; } }
+
+  /* toast（单实例串行） */
+  .toast { position:fixed; left:50%; bottom:36px; transform:translateX(-50%); z-index:90; height:36px;
+           line-height:36px; padding:0 16px; border-radius:10px; font-size:13px; background:var(--elevated);
+           border:1px solid var(--border); box-shadow:var(--shadow); animation:toastIn .15s ease-out; }
+  @keyframes toastIn { from { opacity:0; transform:translate(-50%,8px); } to { opacity:1; transform:translate(-50%,0); } }
+  .toast.out { opacity:0; transition:opacity .15s ease-out; }
+
+  /* 窄档 */
+  .app.w820 { width:820px; }
+  .app.w820 .combo { width:160px; }
+  .app.w820 .card { padding:16px; }
+  .app.w1000 .combo { width:176px; }
+  .app.w1000 .card { padding:20px; }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <b>need556 · 快捷键区视觉 demo</b>
+  <span class="tb-group"><span class="tb-label">主题</span>
+    <button class="tb-btn on" data-theme="dark">深</button><button class="tb-btn" data-theme="light">浅</button></span>
+  <span class="tb-group"><span class="tb-label">平台</span>
+    <button class="tb-btn on" data-plat="win">Win</button><button class="tb-btn" data-plat="mac">mac</button></span>
+  <span class="tb-group"><span class="tb-label">mac 权限</span>
+    <button class="tb-btn on" data-perm="granted">已授权</button><button class="tb-btn" data-perm="missing">未授权</button><button class="tb-btn" data-perm="degraded">降级</button></span>
+  <span class="tb-group"><span class="tb-label">宽度</span>
+    <button class="tb-btn" data-w="1200">1200</button><button class="tb-btn on" data-w="1000">1000</button><button class="tb-btn" data-w="820">820</button></span>
+  <span class="note">拖拽窗口右下角可自由缩放 · 录制演示：点击组合框或「录制」后直接按键 · 动作集当前 2 项（主窗开关 + 终端直达）</span>
+</div>
+
+<div class="stage"><div class="app-shell"><div class="app" id="app">
+  <div class="body-row">
+    <div class="sidebar" id="sidebar"></div>
+    <div class="page">
+      <div class="page-header">设置</div>
+      <div class="tabs">
+        <div class="tab on">模块</div>
+        <div class="tab">通用</div>
+        <div class="tab off">Claude</div>
+      </div>
+      <div class="card">
+        <div class="card-title">模块开关</div>
+        <div class="card-desc">关闭终端模块，快捷键区对应直达行将进入禁用态（组合保留）</div>
+        <div id="mod-card"></div>
+      </div>
+      <div class="card">
+        <div class="hk-head">
+          <div class="t">
+            <div class="card-title">快捷键</div>
+            <div class="card-desc">全局快捷键在任意应用中按下即可生效，无需先打开 DevDesk</div>
+          </div>
+          <button class="btn sec" id="btn-reset-head">恢复默认</button>
+        </div>
+        <div id="perm-bar"></div>
+        <div id="hk-list"></div>
+        <div class="card-foot"><button class="btn sec" id="btn-reset-foot">恢复默认键位</button></div>
+      </div>
+    </div>
+  </div>
+</div></div></div>
+
+<div id="overlay"></div>
+<div id="toast-box"></div>
+<script>
+"use strict";
+/* 模拟数据（动作集 = 系统动作恒 1 项 + 模块直达，注册表驱动；真实口径 = kModuleRegistry app_registry.h:49-68） */
+const MOD_LABEL = {
+  win: { ctrl: "Ctrl", alt: "Alt",  shift: "Shift", win: "Win" },
+  mac: { ctrl: "⌃",    alt: "⌥",    shift: "⇧",    win: "⌘"  },
+};
+const SYS_ROW = { id: "window", name: "显示/隐藏窗口", system: true };
+const MODULE_ROWS = [
+  { id: "terminal", name: "终端", disabled: true },   /* 初始禁用：演示禁用态 + 重启用冲突 */
+];
+const SEED = {
+  win: { window: ["ctrl","alt","D"], terminal: ["ctrl","alt","T"] },
+  mac: { window: ["win","shift","D"],  terminal: ["win","alt","T"] },
+};
+const MOD_TOGGLE = [
+  { id: "terminal", name: "终端", on: false },
+];
+/* 既有页面内绑定（应用内注册表第二冲突域；演示用终端页绑定 CmdF 语义） */
+const EXTRA_REG = {
+  win: [ { combo: "ctrl+f", owner: "终端页面内绑定（字号）" } ],
+  mac: [ { combo: "win+f",  owner: "终端页面内绑定（字号）" } ],
+};
+/* Win OS 域预置占用组合（demo 样例） */
+const OS_RESERVED = ["ctrl+alt+del", "win+l", "ctrl+shift+esc", "win+tab", "win+space", "ctrl+esc"];
+
+/* 状态 */
+const S = {
+  theme: "dark", platform: "win", perm: "granted", width: 1000,
+  config: { win: structuredClone(SEED.win), mac: structuredClone(SEED.mac) },
+  rec: null,       /* { rowId, mods, mainKey, conflict, invalid } */
+  reconflict: {},  /* rowId -> ownerName（重启用冲突，待改） */
+};
+
+const byId = (id) => (id === SYS_ROW.id ? SYS_ROW : MODULE_ROWS.find(r => r.id === id));
+const comboOf = (rowId) => S.config[S.platform][rowId];
+const isDisabled = (rowId) => (byId(rowId).disabled ?? false);
+const isRegistered = (rowId) => !(byId(rowId).disabled ?? false);
+const ser = (mods, key) => mods.map(m => m.toLowerCase()).join("+") + "+" + key.toLowerCase();
+const fmt = (combo) => {
+  if (!combo || !combo.length) return "未设置";
+  const [mods, key] = [combo.slice(0, -1), combo[combo.length - 1]];
+  const L = MOD_LABEL[S.platform];
+  return (mods.length ? mods.map(m => L[m]).join(" + ") + " + " : "") + key;
+};
+
+/* 渲染 */
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+function keycapHtml(combo, rec) {
+  if (!combo || !combo.length) return '<span class="empty">未设置</span>';
+  const L = MOD_LABEL[S.platform];
+  return combo.map((k, i) => {
+    const isMod = i < combo.length - 1;
+    const hl = rec && isMod;                       /* 录制中修饰键反白 */
+    return '<span class="keycap' + (hl ? " hl" : "") + '">' + esc(isMod ? L[k] : k) + "</span>";
+  }).join("");
+}
+
+function slotHtml(rowId) {
+  const r = S.rec;
+  if (r && r.rowId === rowId && r.conflict) {
+    const owner = r.conflict.owner, os = r.conflict.os;
+    let txt, act;
+    if (os && S.platform === "win") {
+      txt = '<span class="fill">组合已被其他应用占用（系统保留组合）</span>';
+      act = '<button class="btn sm" data-slot="again">换个组合</button>';
+    } else if (os) {
+      return "";                                   /* mac 跨 app 注册期无提示 */
+    } else if (r.conflict.extra) {
+      txt = '<span class="fill">该组合已被 ' + esc(owner) + ' 占用（应用内绑定）</span>';
+      act = '<button class="btn sm" data-slot="force">仍要使用</button><button class="btn sm sec" data-slot="again">换个组合</button>';
+    } else if (S.platform === "win") {
+      txt = '<span class="fill">组合已被「' + esc(owner) + '」占用</span>';
+      act = '<button class="btn sm" data-slot="force">仍要使用</button><button class="btn sm sec" data-slot="again">换个组合</button>';
+    } else {
+      txt = '<span class="fill">与自身绑定冲突：组合已被「' + esc(owner) + '」占用</span>';
+      act = '<button class="btn sm" data-slot="again">换个组合</button>';
+    }
+    return '<div class="slot">' + txt + act + "</div>";
+  }
+  if (r && r.rowId === rowId && r.invalid) {
+    return '<div class="slot"><span class="dot"></span><span class="fill">' + esc(r.invalid) + "</span></div>";
+  }
+  if (S.reconflict[rowId]) {
+    return '<div class="slot"><span class="dot"></span><span class="fill">组合已被「' + esc(S.reconflict[rowId]) + '」占用，请重新录制或保持禁用</span></div>';
+  }
+  return "";
+}
+
+function comboBoxHtml(row) {
+  const r = S.rec && S.rec.rowId === row.id ? S.rec : null;
+  const combo = comboOf(row.id);
+  let inner;
+  if (r) {
+    const preview = r.mods.concat(r.mainKey ? [r.mainKey] : []);
+    inner = (r.mainKey || r.mods.length)
+      ? keycapHtml(preview, r)
+      : '<span class="wait">按下组合键…</span><span class="esc">Esc 取消</span>';
+  } else if (combo) {
+    inner = keycapHtml(combo, null);
+  } else {
+    inner = '<span class="empty">未设置</span>';
+  }
+  const cls = ["combo"];
+  if (r) cls.push("rec");
+  if (r && r.invalid) cls.push("invalid");
+  if (isDisabled(row.id)) cls.push("disabled");
+  return '<button class="' + cls.join(" ") + '" data-combo="' + row.id + '" ' + (isDisabled(row.id) ? "disabled" : "") + ">" + inner + "</button>";
+}
+
+function renderRows() {
+  const rowsHtml = (row) => {
+    const dis = isDisabled(row.id);
+    const badge = (byId(row.id).disabled ?? false) && !row.system
+      ? '<span class="badge">模块已禁用</span>' : "";
+    let btns;
+    if (row.system) {
+      btns = '<button class="btn" data-rec="window">录制</button>';
+    } else {
+      btns = '<button class="btn ' + (dis ? "muted" : "") + '" data-rec="' + row.id + '">录制</button>';
+      if (!dis && comboOf(row.id)) btns += '<button class="btn sec" data-clear="' + row.id + '">清除</button>';
+    }
+    return '<div class="row ' + (dis ? "disabled" : "") + '" data-row="' + row.id + '">' +
+        '<div class="name">' + esc(row.name) + badge + "</div>" +
+        comboBoxHtml(row) +
+        '<div class="btns">' + btns + "</div>" +
+        slotHtml(row.id) +
+      "</div>";
+  };
+  $("#hk-list").innerHTML = rowsHtml(SYS_ROW) + MODULE_ROWS.map(rowsHtml).join("");
+}
+
+function renderModCard() {
+  $("#mod-card").innerHTML = MOD_TOGGLE.map(t =>
+    '<div class="mod-row"><span class="mod-name">' + esc(t.name) + (!t.on ? '<span class="u"> · 已关闭</span>' : "") + "</span>" +
+    '<button class="sw ' + (t.on ? "on" : "") + '" data-mod="' + t.id + '"></button></div>').join("");
+}
+
+function renderPermBar() {
+  const bar = $("#perm-bar");
+  if (S.platform !== "mac") { bar.innerHTML = ""; return; }
+  if (S.perm === "granted") {
+    bar.innerHTML = '<div class="perm ok"><span class="dot"></span>辅助功能权限已授权，全局快捷键生效中</div>';
+  } else if (S.perm === "missing") {
+    bar.innerHTML = '<div class="perm warn"><span class="dot"></span>未授权：全局快捷键仅部分可用' +
+      '<button class="act" data-act="grant">去授权</button></div>';
+  } else {
+    bar.innerHTML = '<div class="perm info"><span class="dot"></span>免权限模式运行中：仅数字键与顶层字符键可用' +
+      '<button class="act" data-act="limit">查看限制</button></div>';
+  }
+}
+
+
+function renderSidebar() {
+  const items = ["首页","笔记","Git","待办","定时","Claude","智能体","记忆","壁纸","MCP","终端","设置","关于"];
+  $("#sidebar").innerHTML =
+    '<div class="sb-brand">DevDesk</div>' +
+    items.map(n => '<div class="sb-item' + (n === "终端" ? " out" : "") + (n === "设置" ? " on" : "") + '">' + n + "</div>").join("") +
+    '<div class="sb-sep"></div><div class="sb-item out">上线</div>';
+}
+
+function renderToolbar() {
+  document.querySelectorAll(".tb-btn[data-theme]").forEach(b => b.classList.toggle("on", b.dataset.theme === S.theme));
+  document.querySelectorAll(".tb-btn[data-plat]").forEach(b => b.classList.toggle("on", b.dataset.plat === S.platform));
+  document.querySelectorAll(".tb-btn[data-perm]").forEach(b => {
+    b.classList.toggle("on", b.dataset.perm === S.perm);
+    b.disabled = S.platform !== "mac";
+    b.style.opacity = S.platform === "mac" ? 1 : .4;
+  });
+  document.querySelectorAll(".tb-btn[data-w]").forEach(b => {
+    b.classList.toggle("on", Number(b.dataset.w) === S.width);
+    const a = $("#app");
+    a.className = "app" + (S.width === 820 ? " w820" : S.width === 1000 ? " w1000" : "");
+    a.style.width = S.width + "px";
+  });
+}
+
+function render() {
+  renderSidebar(); renderModCard(); renderPermBar(); renderRows(); renderToolbar();
+}
+
+/* toast：单实例串行 */
+let toastTimer = null;
+function toast(msg) {
+  const box = $("#toast-box");
+  box.innerHTML = '<div class="toast">' + esc(msg) + "</div>";
+  const el = box.firstChild;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.classList.add("out");
+    setTimeout(() => { if (el.parentNode) el.parentNode.innerHTML = ""; }, 160);
+  }, 1600);
+}
+
+/* 弹层 */
+function modal(html) { $("#overlay").innerHTML = '<div class="scrim">' + html + "</div>"; }
+function closeModal() { $("#overlay").innerHTML = ""; }
+function guideCard() {
+  modal('<div class="modal">' +
+    "<h3>需要辅助功能权限</h3>" +
+    "<p>全局快捷键需要「辅助功能」权限才能在其他应用中响应按键。</p>" +
+    '<p class="note">免权限降级模式仅数字键与顶层字符键可用。</p>' +
+    '<button class="primary" data-guide="open">打开系统设置</button>' +
+    '<button class="ghost" data-guide="degrade">暂不使用，用降级模式</button>' +
+    "</div>");
+}
+function resetCard() {
+  modal('<div class="modal" style="width:400px">' +
+    "<h3>恢复默认键位？</h3>" +
+    "<p>将重置全部动作组合为默认值（显示/隐藏窗口 与 直达终端），已录制组合将被清除。</p>" +
+    '<div class="foot">' +
+    '<button class="btn" data-reset="cancel">取消</button>' +
+    '<button class="primary" style="width:auto;padding:0 20px;margin-top:0" data-reset="ok">恢复默认</button>' +
+    "</div></div>");
+}
+
+/* 录制核心（六态） */
+function findConflict(mods, key, excludeId) {
+  const combo = ser(mods, key);
+  if (S.platform === "win" && OS_RESERVED.includes(combo)) return { os: true, owner: null, extra: false };
+  const rows = [SYS_ROW, ...MODULE_ROWS];
+  for (const r of rows) {
+    if (r.id === excludeId) continue;
+    if (!isRegistered(r.id)) continue;             /* 禁用/总关 = 未注册，不占用 */
+    const c = comboOf(r.id);
+    if (c && ser(c.slice(0, -1), c[c.length - 1]) === combo) return { os: false, owner: r.name, extra: false };
+  }
+  const extra = EXTRA_REG[S.platform].find(x => x.combo === combo);
+  if (extra) return { os: false, owner: extra.owner, extra: true };   /* 既有页面绑定域 */
+  return null;
+}
+function validate(mods, key) {
+  if (!key) return null;
+  if (S.platform === "win" && key === "F12") return "F12 为系统保留键（调试器），不可绑定";  /* 含 F12 组合一并禁绑 */
+  if (mods.length === 0) return "无效组合：至少一个修饰键 + 一个普通键";
+  return null;
+}
+const isMod = (e) => e.ctrlKey || e.altKey || e.shiftKey || e.metaKey;
+const modFlags = (e) => {
+  const out = [];
+  if (e.ctrlKey) out.push("ctrl");
+  if (e.altKey) out.push("alt");
+  if (e.shiftKey) out.push("shift");
+  if (e.metaKey) out.push("win");
+  return out;
+};
+const KEY_LABEL = (e) => {
+  const k = e.key;
+  if (k.length === 1) return k.toUpperCase();
+  if (/^F([1-9]|1\d|2[0-4])$/.test(k)) return k;
+  if (k === " ") return "Space";
+  return null;
+};
+
+function beginRecord(rowId) {
+  if (isDisabled(rowId)) return;
+  S.rec = { rowId, mods: [], mainKey: null, conflict: null, invalid: null };
+  render();
+}
+function exitRecord() { S.rec = null; render(); }
+
+function onKeyDown(e) {
+  if (!S.rec) return;
+  e.preventDefault();
+  const r = S.rec;
+  const L = MOD_LABEL[S.platform];
+
+  if (e.key === "Escape") { exitRecord(); return; }                 /* d) Esc 取消回旧值 */
+  if (e.key === "Backspace") {                                      /* c) 退格清除 */
+    if (r.mainKey) { r.mainKey = null; r.mods = []; }
+    else r.mods.pop();
+    r.invalid = null; r.conflict = null;
+  } else if (e.key === "Enter") {                                   /* e) Enter 确认 */
+    if (r.invalid) { toast("无效组合不可确认"); return; }
+    if (!r.mainKey) {
+      if (r.mods.length) r.invalid = "组合需以普通键结尾（如 " + L.alt + "+T）";
+      render(); return;
+    }
+    const cf = findConflict(r.mods, r.mainKey, r.rowId);
+    if (cf) { r.conflict = cf; render(); return; }
+    commitCombo(r.rowId, r.mods.concat(r.mainKey));
+    return;
+  } else if (isMod(e)) {                                            /* b) 修饰键反白 */
+    if (!r.mainKey) { r.mods = modFlags(e); r.invalid = null; }
+    else modFlags(e).forEach(f => { if (!r.mods.includes(f)) r.mods.push(f); });
+  } else {
+    const label = KEY_LABEL(e);                                     /* 主键锁定 */
+    if (!label) return;
+    r.mainKey = label;
+    r.invalid = validate(r.mods, label);
+    r.conflict = r.invalid ? null : findConflict(r.mods, label, r.rowId);  /* g) 每按下一位即查 */
+  }
+  render();
+}
+function onKeyUp(e) {
+  if (!S.rec || S.rec.mainKey) return;               /* 主键锁定后松键不回退 */
+  if (isMod(e)) S.rec.mods = modFlags(e);
+  render();
+}
+
+function commitCombo(rowId, combo) {
+  /* 覆盖应用内占用者 → 置空刷新（页面内绑定档位为静默让位，无行可刷新） */
+  const rows = [SYS_ROW, ...MODULE_ROWS];
+  const me = ser(combo.slice(0, -1), combo[combo.length - 1]);
+  for (const r of rows) {
+    if (r.id === rowId) continue;
+    const c = comboOf(r.id);
+    if (c && ser(c.slice(0, -1), c[c.length - 1]) === me) S.config[S.platform][r.id] = null;
+  }
+  S.config[S.platform][rowId] = combo;
+  delete S.reconflict[rowId];
+  S.rec = null;
+  render();
+  toast("已绑定 " + fmt(combo) + "，立即生效");
+}
+
+/* 事件绑定 */
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("button, .row");
+  if (!t) return;
+
+  if (t.dataset.theme) { S.theme = t.dataset.theme; document.documentElement.className = "theme-" + S.theme; render(); return; }
+  if (t.dataset.plat)  { S.platform = t.dataset.plat; S.rec = null; render(); return; }
+  if (t.dataset.perm)  { S.perm = t.dataset.perm; closeModal(); render(); return; }
+  if (t.dataset.w)     { S.width = Number(t.dataset.w); render(); return; }
+
+  /* 模块开关联动（F8，终端模块） */
+  if (t.dataset.mod) {
+    const row = MODULE_ROWS.find(r => r.id === t.dataset.mod);
+    row.disabled = !row.disabled;
+    MOD_TOGGLE.find(m => m.id === row.id).on = !row.disabled;
+    if (!row.disabled) {
+      /* 重启用：原组合被他人占用 → 待改态（§6.3） */
+      const c = comboOf(row.id);
+      if (c) {
+        const rows = [SYS_ROW, ...MODULE_ROWS];
+        const me = ser(c.slice(0, -1), c[c.length - 1]);
+        for (const r of rows) {
+          if (r.id === row.id || !isRegistered(r.id)) continue;
+          const cc = comboOf(r.id);
+          if (cc && ser(cc.slice(0, -1), cc[cc.length - 1]) === me) {
+            S.reconflict[row.id] = r.name;
+            toast("组合已被「" + r.name + "」占用，请重新录制或保持禁用");
+            break;
+          }
+        }
+      }
+    } else { delete S.reconflict[row.id]; }
+    render(); return;
+  }
+
+
+  /* 禁用行任意点击 → 说明 toast（组合框/按钮均不可配置） */
+  if (t.dataset.row && isDisabled(t.dataset.row)) { toast("模块已禁用，可在上方模块开关中启用"); return; }
+
+  /* 录制入口 */
+  if (t.dataset.combo) {
+    const rowId = t.dataset.combo;
+    if (isDisabled(rowId)) { toast("模块已禁用，可在上方模块开关中启用"); return; }
+    if (S.platform === "mac" && S.perm === "missing") { toast("请先授权辅助功能，或使用降级模式"); return; }
+    beginRecord(rowId); return;
+  }
+  if (t.dataset.rec) {
+    if (isDisabled(t.dataset.rec)) { toast("模块已禁用，可在上方模块开关中启用"); return; }
+    beginRecord(t.dataset.rec); return;
+  }
+
+  /* 清除（= 置空，仅模块直达允许） */
+  if (t.dataset.clear) { S.config[S.platform][t.dataset.clear] = null; delete S.reconflict[t.dataset.clear]; render(); return; }
+
+  /* 提示槽内按钮 */
+  if (t.dataset.slot) {
+    const r = S.rec; if (!r) return;
+    if (t.dataset.slot === "again") { r.mods = []; r.mainKey = null; r.conflict = null; r.invalid = null; render(); return; }
+    if (t.dataset.slot === "force") { commitCombo(r.rowId, r.mods.concat(r.mainKey)); return; }
+  }
+
+  /* 引导卡 / 恢复默认 */
+  if (t.dataset.guide === "open")   { closeModal(); S.perm = "granted"; render(); toast("已检测到授权，全局快捷键生效"); return; }
+  if (t.dataset.guide === "degrade"){ closeModal(); S.perm = "degraded"; render(); toast("已切换免权限模式：组合形态受限"); return; }
+  if (t.dataset.act === "grant")    { guideCard(); return; }
+  if (t.dataset.act === "limit")    { toast("降级模式可用组合形态有限（详情见方案卡）"); return; }
+
+  if (t.id === "btn-reset-head" || t.id === "btn-reset-foot") { resetCard(); return; }
+  if (t.dataset.reset === "cancel") { closeModal(); return; }
+  if (t.dataset.reset === "ok") {
+    S.config = { win: structuredClone(SEED.win), mac: structuredClone(SEED.mac) };
+    S.reconflict = {}; S.rec = null;
+    closeModal(); render(); toast("已恢复默认键位");
+  }
+});
+
+document.addEventListener("keydown", onKeyDown);
+document.addEventListener("keyup", onKeyUp);
+document.addEventListener("keydown", (e) => { if (!S.rec && e.key === "Escape") closeModal(); });
+
+/* 启动 */
+render();
+</script>
+</body>
+</html>
