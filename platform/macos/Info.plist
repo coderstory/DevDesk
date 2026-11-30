@@ -37,9 +37,9 @@
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
 
-    <!-- 关键：注册文件类型（F-18 记事本 26 扩展，need263 批 4 棒 B 2026-11-18）。
+    <!-- 关键：注册文件类型（F-18 记事本 24 扩展，need263 批 4 棒 B 2026-11-18）。
          UTI 归组依据 = 2026-11-18 本机 UTType(filenameExtension:) 实测：
-         md/markdown/json/txt/yaml/yml/log/js/mjs/css/html/htm/xml/py/cpp/cc/cxx/
+         md/markdown/json/txt/yaml/yml/log/js/mjs/css/xml/py/cpp/cc/cxx/
          h/hpp 均有系统 UTI（见各组）；toml/ini/sql/cjs/jsx/tsx 无 → 走下方
          UTImportedTypeDeclarations 自声明（com.devdesk.*，归组「DevDesk Text」
          /「DevDesk Script」两个组）。
@@ -147,18 +147,6 @@
                 <string>com.devdesk.cjs</string>
                 <string>com.devdesk.jsx</string>
                 <string>com.devdesk.tsx</string>
-            </array>
-        </dict>
-        <dict>
-            <key>CFBundleTypeName</key>
-            <string>HTML Document</string>
-            <key>CFBundleTypeRole</key>
-            <string>Editor</string>
-            <key>LSHandlerRank</key>
-            <string>Alternate</string>
-            <key>LSItemContentTypes</key>
-            <array>
-                <string>public.html</string>
             </array>
         </dict>
         <dict>
