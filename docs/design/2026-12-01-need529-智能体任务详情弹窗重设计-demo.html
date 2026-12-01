@@ -1,0 +1,1943 @@
+<!DOCTYPE html>
+<!--
+  本 HTML demo 仅用于视觉与交互校准，不是实现蓝图（need#529 智能体任务详情弹窗重设计）。
+  实现请严格以设计文档 docs/design/2026-12-01-need529-智能体任务详情弹窗重设计.md 与项目既有 UI 壳为准。
+  自包含单文件：无框架、无外部字体/图标/CSS/JS 依赖，双击即可在浏览器打开并拖窗缩放验证。
+-->
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>need#529 智能体任务详情弹窗重设计 — 视觉与交互校准 Demo</title>
+<style>
+  /* ===== 项目主题 Token（取自 src/core/theme.cpp 实值） ===== */
+  :root,
+  [data-theme="light"] {
+    --bg: #F5FAF7;
+    --surface: #FFFFFF;
+    --surface-elevated: #FFFFFF;
+    --card-bg: #F5FAF7;
+    --hover: #EEF6F1;
+    --active: #E2F0E8;
+    --primary: #07C160;
+    --primary-hover: #06AD56;
+    --primary-pressed: #059048;
+    --primary-soft-bg: #E8F8EE;
+    --primary-text: #157A4E;
+    --on-primary: #FFFFFF;
+    --text-primary: #1F2937;
+    --text-secondary: #4B5563;
+    --text-tertiary: #6B6D80;
+    --text-disabled: #6B6D80;
+    --border-default: #E5E7EB;
+    --border-muted: #F3F4F6;
+    --success: #10B981;
+    --success-text: #157E4E;
+    --success-tint: rgba(16, 185, 129, 0.12);
+    --success-card: #ECFDF5;
+    --success-border: rgba(16, 185, 129, 0.36);
+    --warning: #F59E0B;
+    --warning-text: #B45309;
+    --warning-tint: rgba(245, 158, 11, 0.14);
+    --warning-card: #FFFBEB;
+    --warning-border: rgba(245, 158, 11, 0.38);
+    --error: #EF4444;
+    --error-text: #B91C1C;
+    --error-tint: rgba(239, 68, 68, 0.12);
+    --error-card: #FEF2F2;
+    --error-band: #FEF2F2;
+    --error-band-border: rgba(239, 68, 68, 0.22);
+    --error-border: rgba(239, 68, 68, 0.35);
+    --info: #3B82F6;
+    --info-text: #1D4ED8;
+    --info-tint: rgba(59, 130, 246, 0.12);
+    --info-card: #EFF6FF;
+    --info-border: rgba(59, 130, 246, 0.38);
+    --backdrop: rgba(0, 0, 0, 0.28);
+    --dialog-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
+    --host-bg: #EAF3EE;
+    --host-card: #FFFFFF;
+    --toolbar-bg: rgba(255, 255, 255, 0.94);
+    --fs-scale: 1;
+  }
+
+  [data-theme="dark"] {
+    --bg: #1A1816;
+    --surface: #232120;
+    --surface-elevated: #2C2A28;
+    --card-bg: #2C2A28;
+    --hover: #353231;
+    --active: #3E3B39;
+    --primary: #36D399;
+    --primary-hover: #2EC48F;
+    --primary-pressed: #23B07F;
+    --primary-soft-bg: #0D3326;
+    --primary-text: #36D399;
+    --on-primary: #FFFFFF;
+    --text-primary: #FAF9F5;
+    --text-secondary: #C9C5BD;
+    --text-tertiary: #9A948A;
+    --text-disabled: #908A82;
+    --border-default: #3A3735;
+    --border-muted: #2A2826;
+    --success: #34D399;
+    --success-text: #34D399;
+    --success-tint: rgba(52, 211, 153, 0.14);
+    --success-card: #1E2D26;
+    --success-border: rgba(52, 211, 153, 0.36);
+    --warning: #FBBF24;
+    --warning-text: #FBBF24;
+    --warning-tint: rgba(251, 191, 36, 0.15);
+    --warning-card: #2E271C;
+    --warning-border: rgba(251, 191, 36, 0.38);
+    --error: #F87171;
+    --error-text: #F87171;
+    --error-tint: rgba(248, 113, 113, 0.15);
+    --error-card: #2E2020;
+    --error-band: #2B1E1E;
+    --error-band-border: rgba(248, 113, 113, 0.25);
+    --error-border: rgba(248, 113, 113, 0.38);
+    --info: #60A5FA;
+    --info-text: #60A5FA;
+    --info-tint: rgba(96, 165, 250, 0.15);
+    --info-card: #1E2733;
+    --info-border: rgba(96, 165, 250, 0.40);
+    --backdrop: rgba(0, 0, 0, 0.48);
+    --dialog-shadow: 0 10px 32px rgba(0, 0, 0, 0.38);
+    --host-bg: #161412;
+    --host-card: #22201E;
+    --toolbar-bg: rgba(35, 33, 32, 0.94);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+    background: var(--host-bg);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* ===== 背景模拟宿主页（MCP 页壳，弱化衬底） ===== */
+  .host-page {
+    position: fixed;
+    inset: 0;
+    padding: 64px 28px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    pointer-events: auto;
+  }
+  .host-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .host-title {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+  .host-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 12px;
+    max-width: 960px;
+  }
+  .host-card {
+    background: var(--host-card);
+    border: 1px solid var(--border-default);
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    cursor: pointer;
+    transition: background-color 120ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .host-card:hover { background: var(--hover); }
+  .host-card:active { transform: scale(0.985); }
+  .host-card-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .host-card-name { font-size: 15px; font-weight: 600; }
+  .host-card-sub { font-size: 12px; color: var(--text-tertiary); }
+
+  /* ===== 顶部原型校准控制条（单行紧凑，永不遮挡弹窗） ===== */
+  .calib-bar {
+    position: fixed;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    padding: 4px 10px;
+    background: var(--toolbar-bg);
+    border: 1px solid var(--border-default);
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    max-width: calc(100vw - 24px);
+    font-size: 11px;
+  }
+  .calib-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+  }
+  .calib-label {
+    color: var(--text-tertiary);
+    margin-right: 1px;
+    white-space: nowrap;
+  }
+  .calib-sep {
+    width: 1px;
+    height: 14px;
+    background: var(--border-default);
+    flex: 0 0 auto;
+  }
+  .calib-btn {
+    border: 1px solid var(--border-default);
+    background: var(--surface);
+    color: var(--text-secondary);
+    padding: 3px 7px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+  }
+  .calib-btn:hover { background: var(--hover); color: var(--text-primary); }
+  .calib-btn.active {
+    background: var(--primary-soft-bg);
+    border-color: var(--primary);
+    color: var(--primary-text);
+    font-weight: 600;
+  }
+
+  /* ===== 弹窗遮罩与标准壳（ui_kit::drawDialogShell 契约） ===== */
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: var(--backdrop);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 52px 48px 24px;
+    opacity: 1;
+    transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .backdrop.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .dialog {
+    width: min(720px, calc(100vw - 96px));
+    max-height: min(620px, calc(100vh - 88px));
+    min-height: 320px;
+    background: var(--surface);
+    border: 1px solid var(--border-default);
+    border-radius: 16px;
+    box-shadow: var(--dialog-shadow);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transform: translateY(0) scale(1);
+    transition:
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .backdrop.hidden .dialog {
+    opacity: 0;
+    transform: translateY(14px) scale(0.965);
+  }
+
+  /* 壳头区：固定 69px（16 top + 28 title + 8 gap + 1 line + 16 bottom gap） */
+  .dlg-header {
+    flex: 0 0 auto;
+    padding: 16px 24px 8px;
+    border-bottom: 1px solid var(--border-default);
+  }
+  .dlg-title {
+    font-size: calc(20px * var(--fs-scale));
+    line-height: calc(28px * var(--fs-scale));
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 内容区：x=24、顶部 16px、底部 16px；内部分固定顶带 + 唯一内滚区 */
+  .dlg-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 16px 24px 16px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ===== 事实带（40px 横带，替代旧副标题 + 3 张白摘要卡） ===== */
+  .fact-strip {
+    flex: 0 0 auto;
+    min-height: calc(40px * var(--fs-scale));
+    padding: 6px 12px;
+    background: var(--card-bg);
+    border: 1px solid var(--border-default);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .fact-divider {
+    width: 1px;
+    height: 14px;
+    background: var(--border-default);
+    flex: 0 0 auto;
+  }
+  .fact-trigger {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: calc(12px * var(--fs-scale));
+    line-height: calc(18px * var(--fs-scale));
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fact-trigger strong {
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-left: 6px;
+  }
+  .fact-trigger strong.is-err { color: var(--error-text); }
+  .fact-stats {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: calc(12px * var(--fs-scale));
+    line-height: calc(18px * var(--fs-scale));
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .fact-stats-label { color: var(--text-tertiary); font-weight: 400; }
+  .stat-ok { font-weight: 600; color: var(--text-secondary); }
+  .stat-ok.nonzero { color: var(--success-text); }
+  .stat-fail { font-weight: 600; color: var(--text-secondary); }
+  .stat-fail.nonzero { color: var(--error-text); }
+  .stat-limit { font-weight: 600; color: var(--warning-text); }
+
+  /* ===== 状态胶囊（双通道：6px 圆点 + 专用文字槽，对比度 ≥4.5:1） ===== */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: max(22px, calc(22px * var(--fs-scale)));
+    padding: 0 8px;
+    border-radius: 999px;
+    font-size: calc(12px * var(--fs-scale));
+    line-height: 1;
+    font-weight: 600;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+  .pill-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    flex: 0 0 auto;
+  }
+  .pill.st-completed { background: var(--success-tint); color: var(--success-text); }
+  .pill.st-completed .pill-dot { background: var(--success); }
+  .pill.st-failed { background: var(--error-tint); color: var(--error-text); }
+  .pill.st-failed .pill-dot { background: var(--error); }
+  .pill.st-running { background: var(--info-tint); color: var(--info-text); }
+  .pill.st-running .pill-dot { background: var(--info); }
+  .pill.st-limited { background: var(--warning-tint); color: var(--warning-text); }
+  .pill.st-limited .pill-dot { background: var(--warning); }
+  .pill.st-cancelled,
+  .pill.st-idle { background: var(--hover); color: var(--text-tertiary); }
+  .pill.st-cancelled .pill-dot,
+  .pill.st-idle .pill-dot { background: var(--text-tertiary); }
+
+  /* ===== 下划线 Tab 栏（36px，替代实心绿块 segment） ===== */
+  .tab-bar {
+    position: relative;
+    flex: 0 0 auto;
+    height: max(36px, calc(36px * var(--fs-scale)));
+    display: flex;
+    align-items: stretch;
+    gap: 24px;
+    border-bottom: 1px solid var(--border-muted);
+    margin-bottom: 12px;
+  }
+  .tab-btn {
+    position: relative;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: calc(14px * var(--fs-scale));
+    font-weight: 400;
+    padding: 0 2px 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    transition: color 120ms cubic-bezier(0.22, 1, 0.36, 1), transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .tab-btn:hover { color: var(--text-primary); }
+  .tab-btn:active { transform: scale(0.97); }
+  .tab-btn.active { color: var(--text-primary); font-weight: 600; }
+  .tab-sub {
+    font-size: calc(12px * var(--fs-scale));
+    font-weight: 400;
+    color: var(--text-tertiary);
+    font-variant-numeric: tabular-nums;
+  }
+  .tab-btn:focus-visible,
+  .btn:focus-visible,
+  .inline-btn:focus-visible,
+  .text-action:focus-visible,
+  .run-card:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .tab-indicator {
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    height: 2px;
+    background: var(--primary);
+    border-radius: 1px;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), width 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* ===== 唯一内滚区 ===== */
+  .tab-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 2px;
+    animation: fadeIn 120ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .tab-panel::-webkit-scrollbar { width: 6px; }
+  .tab-panel::-webkit-scrollbar-thumb {
+    background: var(--border-default);
+    border-radius: 999px;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  /* ===== 日期分组头 ===== */
+  .day-group { display: flex; flex-direction: column; gap: 8px; }
+  .day-group + .day-group { margin-top: 14px; }
+  .day-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .day-label {
+    font-size: calc(12px * var(--fs-scale));
+    line-height: calc(18px * var(--fs-scale));
+    font-weight: 600;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+  .day-count {
+    font-size: calc(12px * var(--fs-scale));
+    line-height: calc(18px * var(--fs-scale));
+    font-weight: 400;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+  }
+  .day-line {
+    flex: 1 1 auto;
+    height: 1px;
+    background: var(--border-muted);
+  }
+
+  /* ===== 执行记录卡（流式、无字面列宽、按 status 着色选中态） ===== */
+  .run-card {
+    position: relative;
+    background: var(--card-bg);
+    border: 1px solid var(--border-default);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    cursor: pointer;
+    overflow: hidden;
+    transition:
+      background-color 120ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 120ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .run-card:hover { background: var(--hover); }
+  .run-card:active { transform: scale(0.985); }
+
+  /* 左侧 3px 状态锚条（仅选中态或运行中显示；R6 豁免扫视锚条） */
+  .run-card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: transparent;
+    transition: background-color 120ms ease;
+  }
+  .run-card.st-running::before { background: var(--info); }
+
+  .run-card.selected.st-completed {
+    background: var(--success-card);
+    border-color: var(--success-border);
+  }
+  .run-card.selected.st-completed::before { background: var(--success); }
+
+  .run-card.selected.st-failed {
+    background: var(--error-card);
+    border-color: var(--error-border);
+  }
+  .run-card.selected.st-failed::before { background: var(--error); }
+
+  .run-card.selected.st-running {
+    background: var(--info-card);
+    border-color: var(--info-border);
+  }
+  .run-card.selected.st-running::before { background: var(--info); }
+
+  .run-card.selected.st-limited {
+    background: var(--warning-card);
+    border-color: var(--warning-border);
+  }
+  .run-card.selected.st-limited::before { background: var(--warning); }
+
+  .run-card.selected.st-cancelled {
+    background: var(--hover);
+    border-color: var(--border-default);
+  }
+  .run-card.selected.st-cancelled::before { background: var(--text-tertiary); }
+
+  /* 记录卡主行：流式左锚链 + 唯一弹性槽 + 右锚 #ID */
+  .run-main {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .run-time {
+    flex: 0 0 auto;
+    font-size: calc(13px * var(--fs-scale));
+    line-height: calc(20px * var(--fs-scale));
+    font-weight: 400;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .run-dur {
+    flex: 0 0 auto;
+    margin-left: 2px;
+    font-size: calc(12px * var(--fs-scale));
+    line-height: calc(18px * var(--fs-scale));
+    font-weight: 600;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .run-dur.is-running { color: var(--info-text); }
+  .run-meta-flex {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-left: 6px;
+    font-size: calc(12px * var(--fs-scale));
+    line-height: calc(18px * var(--fs-scale));
+    color: var(--text-tertiary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .run-id {
+    flex: 0 0 auto;
+    font-size: calc(12px * var(--fs-scale));
+    line-height: calc(18px * var(--fs-scale));
+    color: var(--text-tertiary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .run-card:hover .run-id { color: var(--text-secondary); }
+
+  /* ===== 错误条带（自然行高 ceil(fs*1.5)，2行省略+原地展开+描边按钮） ===== */
+  .err-band {
+    background: var(--error-band);
+    border: 1px solid var(--error-band-border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  /* 选中失败卡自身已有语义红底，去掉内层嵌套红框改为顶细分隔，避免红框套红框 */
+  .run-card.selected.st-failed .err-band {
+    background: transparent;
+    border: none;
+    border-top: 1px solid var(--error-band-border);
+    border-radius: 0;
+    padding: 8px 0 0;
+  }
+  .err-text {
+    font-size: calc(12px * var(--fs-scale));
+    line-height: calc(18px * var(--fs-scale));
+    font-weight: 400;
+    color: var(--error-text);
+    word-break: break-word;
+  }
+  .err-text.clamped {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .err-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .err-actions-left { display: inline-flex; align-items: center; gap: 8px; }
+  .err-actions-right { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+
+  /* 紧凑描边按钮（「前往 Claude 配置」） */
+  .inline-btn {
+    height: max(26px, calc(26px * var(--fs-scale)));
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 1px solid var(--primary);
+    background: var(--surface);
+    color: var(--primary-text);
+    font-family: inherit;
+    font-size: calc(12px * var(--fs-scale));
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    transition: background-color 120ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .inline-btn:hover { background: var(--primary-soft-bg); }
+  .inline-btn:active { background: var(--active); transform: scale(0.96); }
+
+  /* 紧凑次级按钮（详情复制/展开/收起） */
+  .mini-sec-btn {
+    height: max(28px, calc(28px * var(--fs-scale)));
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background: var(--surface-elevated);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: calc(12px * var(--fs-scale));
+    font-weight: 400;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    transition: background-color 120ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mini-sec-btn:hover { background: var(--hover); }
+  .mini-sec-btn:active { background: var(--active); transform: scale(0.96); }
+
+  /* 轻文字按钮 */
+  .text-action {
+    border: none;
+    background: transparent;
+    padding: 2px 0;
+    font-family: inherit;
+    font-size: calc(12px * var(--fs-scale));
+    font-weight: 600;
+    color: var(--primary-text);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .text-action:hover { text-decoration: underline; }
+  .text-action.is-err { color: var(--error-text); }
+  .text-action:disabled { color: var(--text-disabled); cursor: not-allowed; text-decoration: none; }
+
+  .list-cap-note {
+    text-align: center;
+    padding: 10px 0 2px;
+    font-size: calc(12px * var(--fs-scale));
+    color: var(--text-tertiary);
+  }
+
+  /* ===== 空态 ===== */
+  .empty-box {
+    padding: 36px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-align: center;
+  }
+  .empty-title {
+    font-size: calc(13px * var(--fs-scale));
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .empty-sub {
+    font-size: calc(12px * var(--fs-scale));
+    color: var(--text-tertiary);
+  }
+
+  /* ===== Tab 2：运行详情（同材质双卡，无断层空洞） ===== */
+  .detail-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .section-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-default);
+    border-radius: 10px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .detail-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .detail-dur {
+    font-size: calc(16px * var(--fs-scale));
+    line-height: calc(22px * var(--fs-scale));
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .detail-head-right {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  /* 4 格等高顶对齐指标横带 */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    align-items: stretch;
+  }
+  .kpi-cell {
+    background: var(--surface);
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 3px;
+  }
+  .kpi-label {
+    font-size: calc(11px * var(--fs-scale));
+    line-height: calc(16px * var(--fs-scale));
+    color: var(--text-tertiary);
+  }
+  .kpi-val {
+    font-size: calc(13px * var(--fs-scale));
+    line-height: calc(19px * var(--fs-scale));
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    word-break: break-word;
+  }
+  .plan-row {
+    padding-top: 10px;
+    border-top: 1px solid var(--border-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: calc(12px * var(--fs-scale));
+    color: var(--text-secondary);
+  }
+  .plan-verdict { font-weight: 600; color: var(--success-text); }
+  .plan-verdict.late { color: var(--warning-text); }
+
+  /* 详情错误全文块 */
+  .detail-err-box {
+    background: var(--error-band);
+    border: 1px solid var(--error-band-border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .detail-err-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .detail-err-title {
+    font-size: calc(12px * var(--fs-scale));
+    font-weight: 600;
+    color: var(--error-text);
+  }
+  .detail-err-body {
+    font-size: calc(13px * var(--fs-scale));
+    line-height: calc(20px * var(--fs-scale));
+    color: var(--error-text);
+    max-height: 140px;
+    overflow-y: auto;
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+  .detail-err-scroll-hint {
+    font-size: calc(11px * var(--fs-scale));
+    color: var(--text-tertiary);
+    text-align: right;
+  }
+
+  /* 折叠消息卡 */
+  .msg-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-default);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .msg-head {
+    min-height: 42px;
+    padding: 7px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .msg-title {
+    font-size: calc(14px * var(--fs-scale));
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .msg-head-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .msg-body {
+    border-top: 1px solid var(--border-muted);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    animation: fadeIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .msg-item {
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    border: 1px solid var(--border-muted);
+  }
+  .msg-item.role-user { background: var(--primary-soft-bg); border-color: transparent; }
+  .msg-item.role-assistant { background: var(--surface); border-color: var(--border-default); }
+  .msg-item.role-tool { background: var(--hover); border-color: transparent; }
+  .msg-item-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: calc(12px * var(--fs-scale));
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .msg-item-text {
+    font-size: calc(13px * var(--fs-scale));
+    line-height: calc(20px * var(--fs-scale));
+    color: var(--text-primary);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* ===== Tab 3：任务配置 ===== */
+  .cfg-title {
+    font-size: calc(13px * var(--fs-scale));
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .cfg-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 20px;
+    align-items: start;
+  }
+  .cfg-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+  .cfg-k {
+    flex: 0 0 max(76px, calc(76px * var(--fs-scale)));
+    font-size: calc(12px * var(--fs-scale));
+    color: var(--text-tertiary);
+    white-space: nowrap;
+  }
+  .cfg-v {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: calc(12px * var(--fs-scale));
+    line-height: calc(18px * var(--fs-scale));
+    color: var(--text-primary);
+    word-break: break-word;
+  }
+  .cfg-v.safe { color: var(--success-text); font-weight: 600; }
+  .cfg-v.danger { color: var(--error-text); font-weight: 600; }
+  .cfg-text-block {
+    background: var(--surface);
+    border: 1px solid var(--border-muted);
+    border-radius: 6px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .cfg-block-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .cfg-block-label {
+    font-size: calc(12px * var(--fs-scale));
+    font-weight: 600;
+    color: var(--text-tertiary);
+  }
+  .cfg-block-body {
+    font-size: calc(13px * var(--fs-scale));
+    line-height: calc(20px * var(--fs-scale));
+    color: var(--text-primary);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .cfg-block-body.muted { color: var(--text-tertiary); }
+  .mcp-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .mcp-tag {
+    height: max(22px, calc(22px * var(--fs-scale)));
+    padding: 0 8px;
+    border-radius: 6px;
+    background: var(--hover);
+    color: var(--text-secondary);
+    font-size: calc(12px * var(--fs-scale));
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* ===== 壳底区（固定 73px，右锚唯一主按钮 + 可选左槽危险停止钮） ===== */
+  .dlg-footer {
+    flex: 0 0 auto;
+    height: 73px;
+    padding: 16px 24px;
+    border-top: 1px solid var(--border-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .footer-left { display: inline-flex; align-items: center; gap: 8px; }
+  .footer-right { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+  .btn {
+    height: 40px;
+    min-width: 96px;
+    padding: 0 24px;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: calc(14px * var(--fs-scale));
+    font-weight: 400;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    transition:
+      background-color 120ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .btn:active:not(:disabled) { transform: scale(0.96); }
+  .btn-secondary {
+    background: var(--surface-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border-default);
+  }
+  .btn-secondary:hover:not(:disabled) { background: var(--hover); }
+  .btn-secondary:active:not(:disabled) { background: var(--active); }
+  .btn-primary {
+    background: var(--primary);
+    color: var(--on-primary);
+    border: none;
+    font-weight: 600;
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+  .btn-primary:active:not(:disabled) { background: var(--primary-pressed); }
+  .btn-danger {
+    background: var(--error);
+    color: var(--on-primary);
+    border: none;
+    font-weight: 600;
+  }
+  .btn-danger:disabled {
+    background: var(--hover);
+    color: var(--text-disabled);
+    cursor: not-allowed;
+  }
+
+  /* ===== 轻提示 Toast（1.5s 自动消失） ===== */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translate(-50%, 10px);
+    z-index: 3000;
+    background: rgba(24, 24, 24, 0.90);
+    color: #FFFFFF;
+    padding: 9px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  /* ===== 窄窗与字号放大自适应 ===== */
+  @media (max-width: 720px) {
+    .backdrop { padding: 64px 16px 20px; }
+    .dialog { width: calc(100vw - 32px); max-height: calc(100vh - 84px); }
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cfg-grid { grid-template-columns: 1fr; }
+    .fact-strip { flex-wrap: wrap; row-gap: 4px; }
+    .fact-divider { display: none; }
+    .run-meta-flex { display: none; }
+  }
+  .scale-large .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- 背景模拟合并后的 MCP 宿主页 -->
+<main class="host-page" aria-hidden="true">
+  <div class="host-head">
+    <div class="host-title">MCP</div>
+  </div>
+  <div class="host-grid">
+    <div class="host-card" id="hostReopenCard">
+      <div class="host-card-row">
+        <span class="host-card-name">日报草稿</span>
+        <span class="pill st-failed"><span class="pill-dot"></span>失败</span>
+      </div>
+      <div class="host-card-sub">定时 0 18 * * * · 点击重新打开详情弹窗</div>
+    </div>
+  </div>
+</main>
+
+<!-- 顶部校准工具条（测试不同场景/主题/字号） -->
+<div class="calib-bar" role="region" aria-label="原型校准栏">
+  <div class="calib-group">
+    <span class="calib-label">场景</span>
+    <button class="calib-btn active" data-scene="single">单条(失败)</button>
+    <button class="calib-btn" data-scene="multi">多条+分组</button>
+    <button class="calib-btn" data-scene="longerr">长错误</button>
+    <button class="calib-btn" data-scene="empty">空态(手动)</button>
+    <button class="calib-btn" data-scene="running">运行中</button>
+  </div>
+  <span class="calib-sep"></span>
+  <div class="calib-group">
+    <span class="calib-label">主题</span>
+    <button class="calib-btn active" data-theme-btn="light">浅色</button>
+    <button class="calib-btn" data-theme-btn="dark">深色</button>
+  </div>
+  <span class="calib-sep"></span>
+  <div class="calib-group">
+    <span class="calib-label">字号</span>
+    <button class="calib-btn active" data-scale="1">100%</button>
+    <button class="calib-btn" data-scale="1.25">125%</button>
+    <button class="calib-btn" data-scale="1.4">140%</button>
+  </div>
+  <span class="calib-sep"></span>
+  <div class="calib-group">
+    <button class="calib-btn active" id="claudeToggleBtn" title="切换模拟 Claude 模块是否已启用">Claude: 已启用</button>
+    <button class="calib-btn" id="reopenBtn" style="display:none;">重新打开弹窗</button>
+  </div>
+</div>
+
+<!-- 弹窗主体 -->
+<div class="backdrop" id="backdrop">
+  <section class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <!-- 标准壳头区 69px -->
+    <header class="dlg-header">
+      <h1 class="dlg-title" id="dlgTitle">日报草稿</h1>
+    </header>
+
+    <!-- 内容区 -->
+    <div class="dlg-content">
+      <!-- 紧凑事实带 40px -->
+      <div class="fact-strip" id="factStrip"></div>
+
+      <!-- 下划线 Tab 栏 36px -->
+      <nav class="tab-bar" id="tabBar" role="tablist">
+        <button class="tab-btn active" role="tab" data-tab="0" id="tabBtn0">执行记录 <span class="tab-sub" id="tabRunCount">(1)</span></button>
+        <button class="tab-btn" role="tab" data-tab="1" id="tabBtn1">运行详情 <span class="tab-sub" id="tabRunId">#1</span></button>
+        <button class="tab-btn" role="tab" data-tab="2" id="tabBtn2">任务配置</button>
+        <div class="tab-indicator" id="tabIndicator"></div>
+      </nav>
+
+      <!-- 唯一内滚区 -->
+      <div class="tab-panel" id="tabPanel" role="tabpanel"></div>
+    </div>
+
+    <!-- 标准壳底区 73px -->
+    <footer class="dlg-footer">
+      <div class="footer-left" id="footerLeft"></div>
+      <div class="footer-right">
+        <button class="btn btn-secondary" id="closeBtn">关闭</button>
+        <button class="btn btn-primary" id="editBtn">编辑任务</button>
+      </div>
+    </footer>
+  </section>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const STATUS_META = {
+    completed: { label: '成功', cls: 'st-completed' },
+    failed:    { label: '失败', cls: 'st-failed' },
+    running:   { label: '运行中', cls: 'st-running' },
+    limited:   { label: '受限', cls: 'st-limited' },
+    cancelled: { label: '已取消', cls: 'st-cancelled' },
+    idle:      { label: '未运行', cls: 'st-idle' },
+  };
+
+  const LONG_ERROR_TEXT =
+    'LLM 配置不可用：没有激活的 Claude profile，请在 DevDesk 的 Claude 页选中可用 Profile 并点击「启用」。' +
+    '补充诊断：当前默认槽位 default 未绑定有效凭证（error_code=NO_ACTIVE_PROFILE，检查路径 ~/.devdesk/claude_profiles.json；' +
+    '若刚切换过工作区，请确认目标 Profile 的 API Endpoint 与本地代理端口 18080 处于可达状态后重新发起执行）。';
+
+  const SCENES = {
+    single: {
+      title: '日报草稿',
+      status: 'failed',
+      trigger: '定时 0 18 * * *',
+      nextText: '明天 18:00',
+      stats: { ok: 0, fail: 1, limit: 0 },
+      running: false,
+      capped: false,
+      config: {
+        triggerType: '定时触发',
+        schedule: '每日 18:00（cron 0 18 * * *）',
+        modelSlot: 'default（Claude Sonnet）',
+        maxIterations: '12 次',
+        runLimit: '不限',
+        destructive: false,
+        problem: '',
+        goal: '汇总今日已完成待办与 Git 提交记录，按「进展 / 阻塞 / 明日计划」三段生成中文日报草稿，并写入当日笔记。',
+        systemPrompt: '',
+        mcpTools: ['todo.list_today', 'git.log_since', 'markdown.append_daily'],
+      },
+      runs: [
+        {
+          id: 1,
+          day: '今天',
+          status: 'failed',
+          time: '12-01 21:11:10',
+          startedFull: '2026-12-01 21:11:10',
+          endedFull: '2026-12-01 21:11:10',
+          duration: '0秒',
+          iterations: 1,
+          inputTokens: null,
+          outputTokens: null,
+          plan: { scheduled: '12-01 18:00', actual: '12-01 21:11', verdict: '手动补跑', late: false },
+          error: 'LLM 配置不可用：没有激活的 Claude profile，请在 DevDesk 的 Claude 页选中 Profile 并点击「启用」',
+          claudeHint: true,
+          messages: [
+            { role: 'user', label: '用户指令', text: '汇总今日已完成待办与 Git 提交记录，生成中文日报草稿。' },
+            { role: 'assistant', label: '系统中止', text: '未能启动模型推理：未找到已激活的 Claude profile。' },
+          ],
+        },
+      ],
+    },
+
+    multi: {
+      title: 'mcp.daily_report · 日报草稿',
+      status: 'completed',
+      trigger: '定时 0 18 * * *',
+      nextText: '明天 18:00',
+      stats: { ok: 4, fail: 2, limit: 1 },
+      running: false,
+      capped: true,
+      config: {
+        triggerType: '定时触发',
+        schedule: '每日 18:00（cron 0 18 * * *）',
+        modelSlot: 'default（Claude Sonnet）',
+        maxIterations: '12 次',
+        runLimit: '每日最多 3 次',
+        destructive: true,
+        problem: '',
+        goal: '汇总今日已完成待办与 Git 提交记录，按「进展 / 阻塞 / 明日计划」三段生成中文日报草稿，并写入当日笔记。',
+        systemPrompt: '你是研发团队的工程日报整理助手。\n1. 只引用工具返回的真实记录，禁止编造 commit 或工时。\n2. 阻塞项需标明负责人与期望解除时间。\n3. 篇幅控制在 400 字以内，条理清晰、平实克制。\n4. 写入笔记前先检查当日文件是否已存在日报小节，存在则覆盖该小节。',
+        mcpTools: ['todo.list_today', 'git.log_since', 'markdown.read', 'markdown.append_daily', 'schedule.next_events'],
+      },
+      runs: [
+        {
+          id: 24, day: '今天', status: 'completed', time: '12-01 18:00:04',
+          startedFull: '2026-12-01 18:00:04', endedFull: '2026-12-01 18:00:16',
+          duration: '12秒', iterations: 4, inputTokens: '8,420', outputTokens: '1,260',
+          plan: { scheduled: '12-01 18:00', actual: '12-01 18:00', verdict: '按时', late: false },
+          error: '', claudeHint: false,
+          messages: [
+            { role: 'user', label: '用户指令', text: '汇总今日已完成待办与 Git 提交记录，生成中文日报草稿。' },
+            { role: 'tool', label: '工具调用 · git.log_since', text: '返回 5 条提交：need#529 弹窗壳清理、fix 主题色对比度、docs 补充卡片基准…' },
+            { role: 'assistant', label: '助手最终回复', text: '【今日进展】\n1. 完成智能体详情弹窗信息架构与执行记录卡重设计。\n2. 统一亮/暗双主题语义文字槽，对比度全部达标。\n\n【明日计划】\n推进 #533 MCP 宿主页合并评审。' },
+          ],
+        },
+        {
+          id: 23, day: '今天', status: 'failed', time: '12-01 14:22:18',
+          startedFull: '2026-12-01 14:22:18', endedFull: '2026-12-01 14:22:18',
+          duration: '0秒', iterations: 1, inputTokens: null, outputTokens: null,
+          plan: null,
+          error: 'LLM 配置不可用：没有激活的 Claude profile，请在 DevDesk 的 Claude 页选中 Profile 并点击「启用」',
+          claudeHint: true,
+          messages: [
+            { role: 'user', label: '用户指令', text: '手动触发：生成午间进度摘要。' },
+          ],
+        },
+        {
+          id: 22, day: '昨天', status: 'limited', time: '11-30 18:02:11',
+          startedFull: '2026-11-30 18:02:11', endedFull: '2026-11-30 18:02:56',
+          duration: '45秒', iterations: 12, inputTokens: '31,200', outputTokens: '4,890',
+          plan: { scheduled: '11-30 18:00', actual: '11-30 18:02', verdict: '延迟 2 分钟', late: true },
+          error: '已达到单次最大迭代上限（12 次），任务提前收敛，建议缩小工具查询时间范围或提高迭代上限。',
+          claudeHint: false,
+          messages: [
+            { role: 'user', label: '用户指令', text: '汇总本周全部仓库提交并归类生成周报草稿。' },
+            { role: 'assistant', label: '助手回复', text: '已完成前 3 个模块提交汇总，剩余 1 个模块因触达迭代上限未继续拉取。' },
+          ],
+        },
+        {
+          id: 21, day: '昨天', status: 'completed', time: '11-30 09:00:02',
+          startedFull: '2026-11-30 09:00:02', endedFull: '2026-11-30 09:00:11',
+          duration: '9秒', iterations: 3, inputTokens: '5,110', outputTokens: '840',
+          plan: { scheduled: '11-30 09:00', actual: '11-30 09:00', verdict: '按时', late: false },
+          error: '', claudeHint: false,
+          messages: [
+            { role: 'assistant', label: '助手最终回复', text: '早间待办清单已整理并写入 2026-11-30 笔记。' },
+          ],
+        },
+        {
+          id: 20, day: '2026-11-28', status: 'cancelled', time: '11-28 18:00:05',
+          startedFull: '2026-11-28 18:00:05', endedFull: '2026-11-28 18:00:08',
+          duration: '3秒', iterations: 1, inputTokens: '1,020', outputTokens: '110',
+          plan: null, error: '', claudeHint: false,
+          messages: [],
+        },
+      ],
+    },
+
+    longerr: {
+      title: '日报草稿',
+      status: 'failed',
+      trigger: '定时 0 18 * * *',
+      nextText: '明天 18:00',
+      stats: { ok: 1, fail: 2, limit: 0 },
+      running: false,
+      capped: false,
+      config: {
+        triggerType: '定时触发',
+        schedule: '每日 18:00（cron 0 18 * * *）',
+        modelSlot: 'default',
+        maxIterations: '10 次',
+        runLimit: '不限',
+        destructive: false,
+        problem: '当前绑定模型槽位 default 未关联已启用的 Claude Profile，定时触发时将直接失败。',
+        goal: '汇总今日已完成待办与 Git 提交记录，生成中文日报草稿。',
+        systemPrompt: '',
+        mcpTools: ['todo.list_today', 'git.log_since'],
+      },
+      runs: [
+        {
+          id: 9, day: '今天', status: 'failed', time: '12-01 21:11:10',
+          startedFull: '2026-12-01 21:11:10', endedFull: '2026-12-01 21:11:11',
+          duration: '1秒', iterations: 1, inputTokens: null, outputTokens: null,
+          plan: null,
+          error: LONG_ERROR_TEXT,
+          claudeHint: true,
+          messages: [
+            { role: 'user', label: '用户指令', text: '汇总今日已完成待办与 Git 提交记录，生成中文日报草稿。' },
+          ],
+        },
+        {
+          id: 8, day: '今天', status: 'failed', time: '12-01 18:00:01',
+          startedFull: '2026-12-01 18:00:01', endedFull: '2026-12-01 18:00:19',
+          duration: '18秒', iterations: 2, inputTokens: '2,340', outputTokens: '0',
+          plan: { scheduled: '12-01 18:00', actual: '12-01 18:00', verdict: '按时', late: false },
+          error: '上游网关返回 504 Gateway Timeout：在 15,000ms 内未收到首个流式分片响应（request_id=req_01JF9X8K2M4P7Q），已自动重试 2 次仍超时；请检查网络代理设置或切换备用模型槽位后重试。',
+          claudeHint: false,
+          messages: [],
+        },
+      ],
+    },
+
+    empty: {
+      title: '日报助手',
+      status: 'idle',
+      trigger: '手动触发',
+      nextText: '',
+      stats: { ok: 0, fail: 0, limit: 0 },
+      running: false,
+      capped: false,
+      config: {
+        triggerType: '手动触发',
+        schedule: '—',
+        modelSlot: 'default',
+        maxIterations: '8 次',
+        runLimit: '不限',
+        destructive: false,
+        problem: '',
+        goal: '根据当前打开的项目仓库变更，起草简短工作汇报。',
+        systemPrompt: '',
+        mcpTools: [],
+      },
+      runs: [],
+    },
+
+    running: {
+      title: '代码巡检助手',
+      status: 'running',
+      trigger: '手动触发',
+      nextText: '',
+      stats: { ok: 3, fail: 0, limit: 0 },
+      running: true,
+      capped: false,
+      config: {
+        triggerType: '手动触发',
+        schedule: '—',
+        modelSlot: 'default（Claude Opus）',
+        maxIterations: '16 次',
+        runLimit: '不限',
+        destructive: false,
+        problem: '',
+        goal: '扫描工作区近期修改文件，检查跨平台条件编译违规与模块隔离边界问题，输出清单。',
+        systemPrompt: '仅做只读检查，不修改任何源码文件。',
+        mcpTools: ['git.diff_stat', 'fs.read_file'],
+      },
+      runs: [
+        {
+          id: 15, day: '今天', status: 'running', time: '12-01 21:25:03',
+          startedFull: '2026-12-01 21:25:03', endedFull: '—',
+          duration: '进行中 34秒', iterations: 3, inputTokens: '6,820', outputTokens: '910',
+          plan: null, error: '', claudeHint: false,
+          messages: [
+            { role: 'user', label: '用户指令', text: '扫描近期改动并检查模块边界。' },
+            { role: 'tool', label: '工具调用 · git.diff_stat', text: '已扫描 6 个改动文件，正在核对头文件依赖…' },
+          ],
+        },
+        {
+          id: 14, day: '昨天', status: 'completed', time: '11-30 16:40:12',
+          startedFull: '2026-11-30 16:40:12', endedFull: '2026-11-30 16:40:51',
+          duration: '39秒', iterations: 5, inputTokens: '11,450', outputTokens: '1,920',
+          plan: null, error: '', claudeHint: false,
+          messages: [
+            { role: 'assistant', label: '助手最终回复', text: '全部 6 个模块边界符合规范，未发现违规跨模块依赖。' },
+          ],
+        },
+      ],
+    },
+  };
+
+  let state = {
+    sceneKey: 'single',
+    tab: 0,
+    selectedRunId: 1,
+    expandedErrIds: new Set(),
+    messagesOpen: false,
+    promptExpanded: false,
+    claudeRegistered: true,
+    stopping: false,
+    open: true,
+  };
+
+  const elBackdrop = document.getElementById('backdrop');
+  const elDialog = document.getElementById('dialog');
+  const elTitle = document.getElementById('dlgTitle');
+  const elFact = document.getElementById('factStrip');
+  const elTabBar = document.getElementById('tabBar');
+  const elTabIndicator = document.getElementById('tabIndicator');
+  const elTabRunCount = document.getElementById('tabRunCount');
+  const elTabRunId = document.getElementById('tabRunId');
+  const elPanel = document.getElementById('tabPanel');
+  const elFooterLeft = document.getElementById('footerLeft');
+  const elToast = document.getElementById('toast');
+  const elReopenBtn = document.getElementById('reopenBtn');
+  const elClaudeToggle = document.getElementById('claudeToggleBtn');
+
+  let toastTimer = null;
+  function showToast(msg) {
+    elToast.textContent = msg;
+    elToast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => elToast.classList.remove('show'), 1600);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+
+  function pillHtml(status) {
+    const m = STATUS_META[status] || STATUS_META.idle;
+    return `<span class="pill ${m.cls}"><span class="pill-dot"></span>${m.label}</span>`;
+  }
+
+  function currentScene() { return SCENES[state.sceneKey]; }
+
+  function selectedRun() {
+    const sc = currentScene();
+    if (!sc.runs.length) return null;
+    return sc.runs.find(r => r.id === state.selectedRunId) || sc.runs[0];
+  }
+
+  function updateTabIndicator() {
+    const activeBtn = elTabBar.querySelector(`.tab-btn[data-tab="${state.tab}"]`);
+    if (!activeBtn) return;
+    elTabIndicator.style.width = activeBtn.offsetWidth + 'px';
+    elTabIndicator.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
+  }
+
+  function handleClaudeNavigate(e) {
+    if (e) e.stopPropagation();
+    if (state.claudeRegistered) {
+      setOpen(false);
+      showToast('已关闭弹窗并跳转至 Claude 配置页');
+    } else {
+      showToast('Claude 模块未启用，请在设置中开启（不回退首页）');
+    }
+  }
+
+  function renderFactStrip(sc) {
+    const trigHtml = sc.nextText
+      ? `${escapeHtml(sc.trigger)}<strong${sc.config.problem ? ' class="is-err"' : ''}>下次 ${escapeHtml(sc.nextText)}</strong>`
+      : `${escapeHtml(sc.trigger)}`;
+    const limitHtml = sc.stats.limit > 0
+      ? `<span class="stat-limit">受限 ${sc.stats.limit}</span>`
+      : '';
+    elFact.innerHTML = `
+      ${pillHtml(sc.status)}
+      <span class="fact-divider" aria-hidden="true"></span>
+      <div class="fact-trigger" title="${escapeHtml(sc.trigger + (sc.nextText ? ' 下次 ' + sc.nextText : ''))}">${trigHtml}</div>
+      <div class="fact-stats">
+        <span class="fact-stats-label">近 7 天</span>
+        <span class="stat-ok ${sc.stats.ok > 0 ? 'nonzero' : ''}">成功 ${sc.stats.ok}</span>
+        <span class="stat-fail ${sc.stats.fail > 0 ? 'nonzero' : ''}">失败 ${sc.stats.fail}</span>
+        ${limitHtml}
+      </div>
+    `;
+  }
+
+  function renderRunListTab(sc) {
+    if (!sc.runs.length) {
+      elPanel.innerHTML = `
+        <div class="empty-box">
+          <div class="empty-title">暂无执行记录</div>
+          <div class="empty-sub">点击下方按钮可立即试跑一次，完成后结果会显示在这里</div>
+          <button class="text-action" id="emptyRunNowBtn">立即运行一次</button>
+        </div>
+      `;
+      const btn = document.getElementById('emptyRunNowBtn');
+      if (btn) {
+        btn.addEventListener('click', () => {
+          state.sceneKey = 'running';
+          state.selectedRunId = SCENES.running.runs[0].id;
+          state.stopping = false;
+          syncCalibSceneButtons();
+          render();
+          showToast('已启动一次手动执行');
+        });
+      }
+      return;
+    }
+
+    const groups = [];
+    for (const r of sc.runs) {
+      let g = groups.find(x => x.day === r.day);
+      if (!g) { g = { day: r.day, items: [] }; groups.push(g); }
+      g.items.push(r);
+    }
+
+    let html = '';
+    for (const g of groups) {
+      html += `<section class="day-group">`;
+      html += `
+        <div class="day-head">
+          <span class="day-label">${escapeHtml(g.day)}</span>
+          <span class="day-count">${g.items.length} 次</span>
+          <span class="day-line" aria-hidden="true"></span>
+        </div>
+      `;
+      for (const r of g.items) {
+        const isSel = r.id === state.selectedRunId;
+        const stCls = (STATUS_META[r.status] || STATUS_META.idle).cls;
+        const durLabel = r.status === 'running' ? r.duration : `耗时 ${r.duration}`;
+        const summaryParts = [];
+        if (r.iterations > 0 && r.status !== 'failed') summaryParts.push(`迭代 ${r.iterations}`);
+        if (r.outputTokens && r.outputTokens !== '0') summaryParts.push(`输出 ${r.outputTokens}`);
+        const summaryText = summaryParts.join('  ');
+
+        let errHtml = '';
+        if (r.error) {
+          const isExpanded = state.expandedErrIds.has(r.id);
+          errHtml = `
+            <div class="err-band" data-err-band="${r.id}">
+              <div class="err-text ${isExpanded ? '' : 'clamped'}" data-err-text="${r.id}">${escapeHtml(r.error)}</div>
+              <div class="err-actions" data-err-actions="${r.id}" style="${r.claudeHint || isExpanded ? '' : 'display:none;'}">
+                <div class="err-actions-left">
+                  ${r.claudeHint ? `<button type="button" class="inline-btn" data-claude-jump="1">前往 Claude 配置</button>` : ''}
+                </div>
+                <div class="err-actions-right">
+                  <button type="button" class="text-action is-err" data-toggle-err="${r.id}" style="${isExpanded ? '' : 'display:none;'}">${isExpanded ? '收起' : '展开全文'}</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        html += `
+          <article class="run-card ${stCls} ${isSel ? 'selected' : ''}" tabindex="0" data-run-id="${r.id}">
+            <div class="run-main">
+              ${pillHtml(r.status)}
+              <span class="run-time">${escapeHtml(r.time)}</span>
+              <span class="run-dur ${r.status === 'running' ? 'is-running' : ''}">${escapeHtml(durLabel)}</span>
+              <span class="run-meta-flex">${escapeHtml(summaryText)}</span>
+              <span class="run-id">#${r.id}</span>
+            </div>
+            ${errHtml}
+          </article>
+        `;
+      }
+      html += `</section>`;
+    }
+
+    if (sc.capped) {
+      html += `<div class="list-cap-note">仅保留最近 20 次执行记录</div>`;
+    }
+
+    elPanel.innerHTML = html;
+
+    elPanel.querySelectorAll('.run-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const rid = Number(card.dataset.runId);
+        state.selectedRunId = rid;
+        state.messagesOpen = false;
+        state.tab = 1;
+        render();
+      });
+    });
+
+    elPanel.querySelectorAll('[data-toggle-err]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const rid = Number(btn.dataset.toggleErr);
+        if (state.expandedErrIds.has(rid)) state.expandedErrIds.delete(rid);
+        else state.expandedErrIds.add(rid);
+        render();
+      });
+    });
+
+    elPanel.querySelectorAll('[data-claude-jump]').forEach(btn => {
+      btn.addEventListener('click', handleClaudeNavigate);
+    });
+
+    // 真实溢出检测：仅当错误正文确实超出 2 行被省略时才显示「展开全文」
+    elPanel.querySelectorAll('[data-err-text]').forEach(textEl => {
+      const rid = Number(textEl.dataset.errText);
+      const toggleBtn = elPanel.querySelector(`[data-toggle-err="${rid}"]`);
+      const actionsRow = elPanel.querySelector(`[data-err-actions="${rid}"]`);
+      if (!toggleBtn || !actionsRow) return;
+      const expanded = state.expandedErrIds.has(rid);
+      const overflowed = !expanded && (textEl.scrollHeight > textEl.clientHeight + 2);
+      if (overflowed || expanded) {
+        toggleBtn.style.display = 'inline-flex';
+        actionsRow.style.display = 'flex';
+      }
+    });
+  }
+
+  function renderRunDetailTab(sc) {
+    const r = selectedRun();
+    if (!r) {
+      elPanel.innerHTML = `
+        <div class="empty-box">
+          <div class="empty-title">暂无运行详情</div>
+          <div class="empty-sub">当前任务还没有执行记录</div>
+        </div>
+      `;
+      return;
+    }
+
+    const tokenText = (r.inputTokens || r.outputTokens)
+      ? `${r.inputTokens || '—'} / ${r.outputTokens || '—'}`
+      : '—';
+
+    const planHtml = r.plan ? `
+      <div class="plan-row">
+        <span>计划 ${escapeHtml(r.plan.scheduled)} · 实际 ${escapeHtml(r.plan.actual)}</span>
+        <span class="plan-verdict ${r.plan.late ? 'late' : ''}">${escapeHtml(r.plan.verdict)}</span>
+      </div>
+    ` : '';
+
+    const errHtml = r.error ? `
+      <div class="detail-err-box">
+        <div class="detail-err-head">
+          <span class="detail-err-title">错误详情</span>
+          <button type="button" class="mini-sec-btn" id="copyErrBtn">复制错误</button>
+        </div>
+        <div class="detail-err-body" id="detailErrBody">${escapeHtml(r.error)}</div>
+        ${r.error.length > 150 ? `<div class="detail-err-scroll-hint">上下滚动查看全文</div>` : ''}
+        ${r.claudeHint ? `<div><button type="button" class="inline-btn" id="detailClaudeBtn">前往 Claude 配置</button></div>` : ''}
+      </div>
+    ` : '';
+
+    const assistantMsgs = r.messages.filter(m => m.role === 'assistant');
+    const finalReply = assistantMsgs.length ? assistantMsgs[assistantMsgs.length - 1].text : '';
+
+    let msgBodyHtml = '';
+    if (state.messagesOpen) {
+      if (!r.messages.length) {
+        msgBodyHtml = `<div class="msg-body"><div class="empty-sub">本次运行未产生对话消息</div></div>`;
+      } else {
+        msgBodyHtml = `<div class="msg-body">` + r.messages.map(m => `
+          <div class="msg-item role-${m.role}">
+            <div class="msg-item-head"><span>${escapeHtml(m.label)}</span></div>
+            <div class="msg-item-text">${escapeHtml(m.text)}</div>
+          </div>
+        `).join('') + `</div>`;
+      }
+    }
+
+    elPanel.innerHTML = `
+      <div class="detail-stack">
+        <section class="section-card">
+          <div class="detail-head">
+            ${pillHtml(r.status)}
+            <span class="detail-dur">${escapeHtml(r.duration)}</span>
+            <div class="detail-head-right">
+              <span class="run-id">#${r.id}</span>
+              ${sc.runs.length > 1 ? `<button type="button" class="text-action" id="switchRunBtn">切换记录</button>` : ''}
+            </div>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-cell"><span class="kpi-label">开始时间</span><span class="kpi-val">${escapeHtml(r.startedFull)}</span></div>
+            <div class="kpi-cell"><span class="kpi-label">结束时间</span><span class="kpi-val">${escapeHtml(r.endedFull)}</span></div>
+            <div class="kpi-cell"><span class="kpi-label">迭代次数</span><span class="kpi-val">${r.iterations}</span></div>
+            <div class="kpi-cell"><span class="kpi-label">Token（入/出）</span><span class="kpi-val">${escapeHtml(tokenText)}</span></div>
+          </div>
+          ${planHtml}
+          ${errHtml}
+        </section>
+
+        <section class="msg-card">
+          <div class="msg-head">
+            <span class="msg-title">执行消息（${r.messages.length}）</span>
+            <div class="msg-head-actions">
+              ${finalReply ? `<button type="button" class="mini-sec-btn" id="copyFinalBtn">复制最终回复</button>` : ''}
+              <button type="button" class="mini-sec-btn" id="toggleMsgBtn">${state.messagesOpen ? '收起' : '展开'}</button>
+            </div>
+          </div>
+          ${msgBodyHtml}
+        </section>
+      </div>
+    `;
+
+    const switchBtn = document.getElementById('switchRunBtn');
+    if (switchBtn) switchBtn.addEventListener('click', () => { state.tab = 0; render(); });
+
+    const copyErrBtn = document.getElementById('copyErrBtn');
+    if (copyErrBtn) copyErrBtn.addEventListener('click', () => showToast('已复制错误详情到剪贴板'));
+
+    const detailClaudeBtn = document.getElementById('detailClaudeBtn');
+    if (detailClaudeBtn) detailClaudeBtn.addEventListener('click', handleClaudeNavigate);
+
+    const copyFinalBtn = document.getElementById('copyFinalBtn');
+    if (copyFinalBtn) copyFinalBtn.addEventListener('click', () => showToast('已复制最终回复到剪贴板'));
+
+    const toggleMsgBtn = document.getElementById('toggleMsgBtn');
+    if (toggleMsgBtn) toggleMsgBtn.addEventListener('click', () => {
+      state.messagesOpen = !state.messagesOpen;
+      render();
+    });
+  }
+
+  function renderConfigTab(sc) {
+    const c = sc.config;
+    const isLongPrompt = c.systemPrompt && c.systemPrompt.length > 110;
+    const promptDisplay = !c.systemPrompt
+      ? '默认自动生成'
+      : (isLongPrompt && !state.promptExpanded ? c.systemPrompt.slice(0, 110) + '…' : c.systemPrompt);
+
+    elPanel.innerHTML = `
+      <div class="detail-stack">
+        <section class="section-card">
+          <div class="cfg-title">触发与执行</div>
+          <div class="cfg-grid">
+            <div class="cfg-row"><span class="cfg-k">触发方式</span><span class="cfg-v">${escapeHtml(c.triggerType)}</span></div>
+            <div class="cfg-row"><span class="cfg-k">定时规则</span><span class="cfg-v">${escapeHtml(c.schedule)}</span></div>
+            <div class="cfg-row"><span class="cfg-k">模型槽位</span><span class="cfg-v">${escapeHtml(c.modelSlot)}</span></div>
+            <div class="cfg-row"><span class="cfg-k">迭代上限</span><span class="cfg-v">${escapeHtml(c.maxIterations)}</span></div>
+            <div class="cfg-row"><span class="cfg-k">次数上限</span><span class="cfg-v">${escapeHtml(c.runLimit)}</span></div>
+            <div class="cfg-row">
+              <span class="cfg-k">破坏性操作</span>
+              <span class="cfg-v ${c.destructive ? 'danger' : 'safe'}">${c.destructive ? '允许（高风险）' : '禁止'}</span>
+            </div>
+          </div>
+          ${c.problem ? `<div class="err-band"><div class="err-text"><strong>配置异常：</strong>${escapeHtml(c.problem)}</div></div>` : ''}
+        </section>
+
+        <section class="section-card">
+          <div class="cfg-title">指令与能力</div>
+          <div class="cfg-text-block">
+            <div class="cfg-block-label">任务指令</div>
+            <div class="cfg-block-body">${escapeHtml(c.goal)}</div>
+          </div>
+          <div class="cfg-text-block">
+            <div class="cfg-block-head">
+              <span class="cfg-block-label">系统提示词</span>
+              ${isLongPrompt ? `<button type="button" class="text-action" id="togglePromptBtn">${state.promptExpanded ? '收起' : '展开全部'}</button>` : ''}
+            </div>
+            <div class="cfg-block-body ${c.systemPrompt ? '' : 'muted'}">${escapeHtml(promptDisplay)}</div>
+          </div>
+          ${c.mcpTools.length ? `
+            <div class="cfg-text-block">
+              <div class="cfg-block-label">可用 MCP 工具（${c.mcpTools.length}）</div>
+              <div class="mcp-tags">
+                ${c.mcpTools.map(t => `<span class="mcp-tag">${escapeHtml(t)}</span>`).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </section>
+      </div>
+    `;
+
+    const togglePromptBtn = document.getElementById('togglePromptBtn');
+    if (togglePromptBtn) {
+      togglePromptBtn.addEventListener('click', () => {
+        state.promptExpanded = !state.promptExpanded;
+        render();
+      });
+    }
+  }
+
+  function renderFooterLeft(sc) {
+    if (!sc.running) {
+      elFooterLeft.innerHTML = '';
+      return;
+    }
+    elFooterLeft.innerHTML = `
+      <button class="btn btn-danger" id="stopBtn" ${state.stopping ? 'disabled' : ''}>
+        ${state.stopping ? '正在停止…' : '停止运行'}
+      </button>
+    `;
+    const stopBtn = document.getElementById('stopBtn');
+    if (stopBtn) {
+      stopBtn.addEventListener('click', () => {
+        state.stopping = true;
+        render();
+        showToast('已发送停止信号');
+      });
+    }
+  }
+
+  function render() {
+    const sc = currentScene();
+    const sel = selectedRun();
+
+    elTitle.textContent = sc.title;
+    renderFactStrip(sc);
+
+    elTabRunCount.textContent = sc.runs.length ? `(${sc.runs.length})` : '';
+    elTabRunId.textContent = sel ? `#${sel.id}` : '';
+
+    elTabBar.querySelectorAll('.tab-btn').forEach(btn => {
+      const idx = Number(btn.dataset.tab);
+      btn.classList.toggle('active', idx === state.tab);
+      btn.setAttribute('aria-selected', String(idx === state.tab));
+    });
+
+    if (state.tab === 0) renderRunListTab(sc);
+    else if (state.tab === 1) renderRunDetailTab(sc);
+    else renderConfigTab(sc);
+
+    renderFooterLeft(sc);
+    requestAnimationFrame(updateTabIndicator);
+  }
+
+  function setOpen(flag) {
+    state.open = flag;
+    elBackdrop.classList.toggle('hidden', !flag);
+    elReopenBtn.style.display = flag ? 'none' : 'inline-flex';
+  }
+
+  function syncCalibSceneButtons() {
+    document.querySelectorAll('[data-scene]').forEach(b => {
+      b.classList.toggle('active', b.dataset.scene === state.sceneKey);
+    });
+  }
+
+  /* ===== 事件绑定 ===== */
+  elTabBar.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.tab = Number(btn.dataset.tab);
+      render();
+    });
+  });
+
+  document.getElementById('closeBtn').addEventListener('click', () => setOpen(false));
+  document.getElementById('editBtn').addEventListener('click', () => {
+    setOpen(false);
+    showToast('已关闭详情弹窗，打开任务编辑弹窗');
+  });
+  elBackdrop.addEventListener('click', (e) => {
+    if (e.target === elBackdrop) setOpen(false);
+  });
+  document.getElementById('hostReopenCard').addEventListener('click', () => setOpen(true));
+  elReopenBtn.addEventListener('click', () => setOpen(true));
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.open) setOpen(false);
+  });
+  window.addEventListener('resize', updateTabIndicator);
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => updateTabIndicator());
+    ro.observe(elTabBar);
+    elTabBar.querySelectorAll('.tab-btn').forEach(b => ro.observe(b));
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(updateTabIndicator);
+  }
+
+  document.querySelectorAll('[data-scene]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.sceneKey = btn.dataset.scene;
+      const sc = currentScene();
+      state.selectedRunId = sc.runs.length ? sc.runs[0].id : null;
+      state.expandedErrIds.clear();
+      state.messagesOpen = false;
+      state.promptExpanded = false;
+      state.stopping = false;
+      state.tab = 0;
+      setOpen(true);
+      syncCalibSceneButtons();
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-theme-btn]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const th = btn.dataset.themeBtn;
+      document.documentElement.setAttribute('data-theme', th);
+      document.querySelectorAll('[data-theme-btn]').forEach(b => {
+        b.classList.toggle('active', b.dataset.themeBtn === th);
+      });
+    });
+  });
+
+  document.querySelectorAll('[data-scale]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const scVal = Number(btn.dataset.scale);
+      document.documentElement.style.setProperty('--fs-scale', scVal);
+      elDialog.classList.toggle('scale-large', scVal >= 1.25);
+      document.querySelectorAll('[data-scale]').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.scale) === scVal);
+      });
+      requestAnimationFrame(updateTabIndicator);
+    });
+  });
+
+  elClaudeToggle.addEventListener('click', () => {
+    state.claudeRegistered = !state.claudeRegistered;
+    elClaudeToggle.classList.toggle('active', state.claudeRegistered);
+    elClaudeToggle.textContent = state.claudeRegistered ? 'Claude: 已启用' : 'Claude: 未启用';
+  });
+
+  // 支持 URL hash 快速切状态便于截图校验（如 #scene=multi&theme=dark&tab=1&scale=1.25）
+  function applyHashParams() {
+    if (!location.hash) return;
+    const params = new URLSearchParams(location.hash.slice(1));
+    if (params.get('scene') && SCENES[params.get('scene')]) {
+      state.sceneKey = params.get('scene');
+      const sc = currentScene();
+      state.selectedRunId = sc.runs.length ? sc.runs[0].id : null;
+      syncCalibSceneButtons();
+    }
+    if (params.get('theme') === 'dark' || params.get('theme') === 'light') {
+      const th = params.get('theme');
+      document.documentElement.setAttribute('data-theme', th);
+      document.querySelectorAll('[data-theme-btn]').forEach(b => b.classList.toggle('active', b.dataset.themeBtn === th));
+    }
+    if (params.get('tab') !== null) state.tab = Math.min(2, Math.max(0, Number(params.get('tab')) || 0));
+    if (params.get('scale')) {
+      const scVal = Number(params.get('scale')) || 1;
+      document.documentElement.style.setProperty('--fs-scale', scVal);
+      elDialog.classList.toggle('scale-large', scVal >= 1.25);
+      document.querySelectorAll('[data-scale]').forEach(b => b.classList.toggle('active', Number(b.dataset.scale) === scVal));
+    }
+    if (params.get('msg') === 'open') state.messagesOpen = true;
+  }
+
+  applyHashParams();
+  render();
+})();
+</script>
+</body>
+</html>
