@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<!--
+  docs/mockups/2026-12-02-mfa-bind-demo.html
+  need#583 网页终端 MFA 绑定面板 · ui-ux-designer · 2026-12-02
+  ⚠️ demo 仅视觉校准，不是实现蓝图。参数唯一权威 = docs/design/2026-12-02-need583-网页终端MFA绑定重设计.md
+  自包含单文件：无外部依赖、双击可开。纯静态可交互——
+  状态流转：服务关 → 未绑定(扫码/输码) → 绑定成功 → 解绑弹窗 → 收起 → 重新绑定。
+  演示约定：正确码 = 123456；连错 5 次锁定（演示档 30 秒，真值 5 分钟）；
+  二维码为示意点阵（真码渲染层另行修像素对齐）；头区/开关/端口/自诊列现状保留仅还原视觉。
+  工具条可切深浅主题、三档卡宽 + 滑杆连续拖拽（400-900 验证堆叠/并排断点：卡含边 730 = innerW 672）。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>need#583 网页终端 MFA 绑定面板 · demo</title>
+<style>
+  /* ── token（src/core/theme.cpp 实测值，深/浅两套） ── */
+  body.theme-light {
+    --bg:            #F5FAF7;
+    --surface:       rgba(255,255,255,.94);
+    --surface-solid: #FFFFFF;
+    --border:        #E5E7EB;   /* borderDefault */
+    --border-muted:  #F3F4F6;
+    --text-1:        #1F2937;   /* textPrimary */
+    --text-2:        #4B5563;   /* textSecondary */
+    --text-3:        #6B6D80;   /* textTertiary */
+    --text-disabled: #6B6D80;
+    --primary:       #36D399;   /* 基线实现档薄荷绿（主钮/开关） */
+    --primary-hover: #2EC48F;
+    --primary-down:  #23B07F;
+    --primary-soft:  #E8F8EE;
+    --accent-text:   #0C7A58;
+    --success:       #10B981;
+    --success-text:  #157E4E;
+    --error:         #EF4444;
+    --error-hover:   #DC2626;
+    --error-down:    #B91C1C;
+    --error-text:    #B91C1C;
+    --warning-text:  #B45309;
+    --on-accent:     #06251A;   /* 绿底上的深墨前景 */
+    --hover:         #EEF6F1;
+    --active:        #E2F0E8;
+    --btn-secondary: #F2F2F2;
+    --btn-sec-hover: #E8E8E8;
+    --toast-ink:     #06251A;
+    --toast-bg:      rgba(16,185,129,.88);   /* success @ .88（轻提示家族） */
+    --shadow-card:   0 3px 6px rgba(0,0,0,.04), 0 1px 2px rgba(0,0,0,.02);
+    --shadow-dlg:    0 8px 24px rgba(0,0,0,.12);
+    --scrim:         rgba(0,0,0,.28);
+  }
+  body.theme-dark {
+    --bg:            #1A1816;
+    --surface:       rgba(35,33,32,.95);
+    --surface-solid: #232120;
+    --border:        #3A3735;
+    --border-muted:  #2A2826;
+    --text-1:        #FAF9F5;
+    --text-2:        #C9C5BD;
+    --text-3:        #9A948A;
+    --text-disabled: #908A82;
+    --primary:       #36D399;
+    --primary-hover: #2EC48F;
+    --primary-down:  #23B07F;
+    --primary-soft:  rgba(54,211,153,.12);
+    --accent-text:   #36D399;
+    --success:       #34D399;
+    --success-text:  #34D399;
+    --error:         #F87171;
+    --error-hover:   #EF4444;
+    --error-down:    #DC2626;
+    --error-text:    #F87171;
+    --warning-text:  #FBBF24;
+    --on-accent:     #06251A;
+    --hover:         #353231;
+    --active:        #3E3B39;
+    --btn-secondary: #353231;
+    --btn-sec-hover: #3E3B39;
+    --toast-ink:     #06251A;
+    --toast-bg:      rgba(52,211,153,.88);   /* success @ .88（轻提示家族） */
+    --shadow-card:   0 3px 6px rgba(0,0,0,.25), 0 1px 2px rgba(0,0,0,.18);
+    --shadow-dlg:    0 8px 24px rgba(0,0,0,.28);
+    --scrim:         rgba(0,0,0,.46);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+  body {
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    font-size: 13px; color: var(--text-1);
+    background: var(--bg);
+    transition: background .15s ease-out;
+  }
+
+  /* ── 工具条（demo 骨架，非设计对象） ── */
+  .toolbar {
+    position: sticky; top: 0; z-index: 50;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+    padding: 10px 16px; background: #191c20; color: #cfd6dd;
+    border-bottom: 1px solid #34383d; font-size: 12px;
+  }
+  .toolbar b { color: #fff; font-weight: 600; }
+  .toolbar .note { color: #8d949c; }
+  .tb-group { display: flex; align-items: center; gap: 4px; }
+  .tb-label { color: #8d949c; margin-right: 2px; }
+  .tb-btn {
+    padding: 4px 10px; font-size: 12px; color: #cfd6dd; background: #262a2f;
+    border: 1px solid #3a3f45; border-radius: 6px; cursor: pointer;
+    transition: background .12s ease-out, transform .18s cubic-bezier(.34,1.56,.64,1);
+  }
+  .tb-btn:hover { background: #31363c; }
+  .tb-btn:active { transform: scale(.96); }
+  .tb-btn.on { background: #2c4a3c; border-color: #3f6b55; color: #9fe8c6; }
+  .tb-state { color: #9fe8c6; }
+  input[type=range] { width: 130px; accent-color: #36D399; }
+  .tb-spread { flex: 1; }
+
+  /* ── 画布与卡 ── */
+  .canvas { padding: 40px 24px 80px; display: flex; justify-content: center; }
+  .card {
+    width: 520px; /* 由工具条/滑杆控制 */
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;          /* radiusLarge */
+    box-shadow: var(--shadow-card);
+    padding: 0 28px 24px;         /* 左右内轨 28 / 底 24 */
+    transition: background .15s ease-out;
+    text-align: left;
+  }
+  .card-title { padding-top: 0; font-size: 19px; font-weight: 600; line-height: 26px; color: var(--text-1); }
+  .card-hint  { margin-top: 6px; font-size: 12px; line-height: 18px; color: var(--text-3); }
+
+  /* 开关行（现状保留形态） */
+  .switch-row { height: 44px; margin-top: 8px; display: flex; align-items: center; justify-content: space-between; }
+  .switch-label { font-size: 15px; font-weight: 500; color: var(--text-1); }
+  .wswitch {
+    width: 44px; height: 24px; border-radius: 999px; border: none; cursor: pointer;
+    background: var(--border); position: relative; flex: none;
+    transition: background .15s ease-out;
+  }
+  .wswitch::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px;
+    border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 2px rgba(0,0,0,.2);
+    transition: left .15s ease-out;
+  }
+  .wswitch.on { background: var(--primary); }
+  .wswitch.on::after { left: 22px; }
+
+  /* 端口行（现状保留：运行中只读） */
+  .port-row { height: 44px; margin-top: 24px; display: flex; align-items: center; gap: 8px; }
+  .port-label { width: 110px; flex: none; font-size: 13px; color: var(--text-2); }
+  .port-value { font-size: 14px; color: var(--text-1); }
+  .port-hint  { font-size: 12px; color: var(--text-3); }
+
+  /* ── 绑定带 ── */
+  .band { margin-top: 24px; display: flex; gap: 32px; align-items: flex-start; }
+  .band.stacked { flex-direction: column; }
+  .col-left  { width: clamp(360px, calc(100% - 312px), 480px); flex: none; }
+  .band.stacked .col-left { width: 100%; }
+  .col-right { flex: 1; min-width: 280px; }
+  .band.stacked .col-right { min-width: 0; margin-top: 24px; }
+  .group-title { font-size: 13px; font-weight: 600; line-height: 28px; color: var(--text-2); margin-bottom: 8px; }
+
+  /* ── S0 服务关闭 ── */
+  .s0-row { height: 32px; line-height: 32px; font-size: 13px; color: var(--text-3); }
+
+  /* ── S1 未绑定·展开 ── */
+  .qr-row { display: flex; gap: 20px; align-items: flex-start; }
+  .qr {
+    width: 160px; height: 160px; flex: none;
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 6px;              /* radiusSmall */
+    padding: 13px;
+  }
+  .qr-loading {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; color: var(--text-3); background: var(--hover);
+  }
+  .qr-grid { display: grid; grid-template-columns: repeat(21, 1fr); width: 100%; height: 100%; }
+  .qr-grid i { background: transparent; }
+  .qr-grid i.d { background: #000; }
+  .steps { flex: 1; min-width: 0; padding-top: 2px; }
+  .step { height: 32px; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--text-1); }
+  .step + .step { margin-top: 8px; }
+  .step-no {
+    width: 16px; height: 16px; flex: none; border-radius: 999px;
+    background: var(--primary-soft); color: var(--accent-text);
+    font-size: 11px; font-weight: 600; line-height: 16px; text-align: center;
+  }
+  .steps-note { margin-top: 8px; height: 32px; line-height: 18px; font-size: 12px; color: var(--text-3); }
+
+  .confirm-row { margin-top: 12px; height: 40px; display: flex; gap: 8px; }
+  .confirm-row.shake { animation: shake .15s ease-out; }
+  @keyframes shake {
+    0% { transform: translateX(0); } 25% { transform: translateX(-3px); }
+    60% { transform: translateX(3px); } 100% { transform: translateX(0); }
+  }
+  .code-input {
+    flex: 1; min-width: 120px; max-width: 200px; height: 40px;
+    background: var(--surface-solid);
+    border: 1px solid var(--border); border-radius: 10px;   /* radius */
+    font-size: 16px; color: var(--text-1); text-align: center;
+    font-family: inherit; outline: none;
+    transition: border-color .12s ease-out, box-shadow .12s ease-out;
+  }
+  .code-input:focus { border-color: var(--primary); box-shadow: 0 0 0 .5px var(--primary); }
+  .code-input::placeholder { color: var(--text-3); font-size: 12px; }
+  .code-input:disabled { background: var(--hover); color: var(--text-disabled); border-color: var(--border-muted); }
+
+  /* ── 按钮（家族：主/次/危险/文字） ── */
+  .btn {
+    height: 40px; border: none; border-radius: 10px; cursor: pointer;
+    font-family: inherit; font-size: 14px; font-weight: 500; flex: none;
+    transition: background .12s ease-out, transform .18s cubic-bezier(.34,1.56,.64,1);
+  }
+  .btn:active { transform: scale(.96); }          /* 果冻按压 */
+  .btn-primary { width: 96px; background: var(--primary); color: var(--on-accent); }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+  .btn-primary:active { background: var(--primary-down); }
+  .btn-primary:disabled {
+    background: var(--surface-solid); border: 1px solid var(--border-muted);
+    color: var(--text-disabled); cursor: default; transform: none;
+  }
+  .btn-secondary { width: 96px; background: var(--btn-secondary); color: var(--text-1); }
+  .btn-secondary:hover { background: var(--btn-sec-hover); }
+  .btn-danger { width: 96px; background: var(--error); color: #fff; }
+  .btn-danger:hover { background: var(--error-hover); }
+  .btn-danger:active { background: var(--error-down); }
+  .btn-text {
+    height: 32px; padding: 0 8px; background: none; border: none; border-radius: 6px;
+    font-family: inherit; font-size: 13px; color: var(--text-2); cursor: pointer;
+    transition: color .12s ease-out, background .12s ease-out,
+                transform .18s cubic-bezier(.34,1.56,.64,1);
+  }
+  .btn-text:hover { color: var(--accent-text); background: var(--hover); }
+  .btn-text:active { transform: scale(.96); }
+
+  .error-row { margin-top: 8px; height: 18px; line-height: 18px; font-size: 12px; color: var(--error-text); }
+  .skip-row  { margin-top: 8px; height: 32px; display: flex; align-items: center; }
+
+  /* ── S4 未绑定·收起 ── */
+  .collapsed-row { height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .collapsed-text { font-size: 13px; color: var(--text-2); min-width: 0; }
+  .collapsed-note { margin-top: 8px; height: 18px; line-height: 18px; font-size: 12px; color: var(--text-3); }
+
+  /* ── S5 已绑定 ── */
+  .bound-status { height: 32px; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--success-text); }
+  .bound-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); flex: none; }
+  .bound-info { height: 32px; line-height: 32px; font-size: 13px; color: var(--text-2); }
+  .bound-note { height: 18px; line-height: 18px; font-size: 12px; color: var(--text-3); }
+  .bound-actions { margin-top: 8px; display: flex; justify-content: flex-end; }
+
+  /* ── 状态切换动效 ── */
+  .panel { animation: fadeUp .15s ease-out; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  /* ── 右列自诊（现状保留） ── */
+  .diag-row { height: 32px; display: flex; gap: 8px; }
+  .diag-row + .diag-row { margin-top: 8px; }
+  .diag-label { width: 110px; flex: none; font-size: 13px; color: var(--text-2); }
+  .diag-value { font-size: 13px; color: var(--text-1); min-width: 0; }
+  .fw-hint { margin-top: 8px; font-size: 12px; line-height: 18px; height: 36px; color: var(--warning-text); }
+
+  /* ── 解绑弹窗（标准壳 Compact 420×240） ── */
+  .scrim {
+    position: fixed; inset: 0; z-index: 100; background: var(--scrim);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity .12s ease-out;
+  }
+  .scrim.open { opacity: 1; pointer-events: auto; }
+  .dialog {
+    width: 420px; height: 240px; background: var(--surface-solid);
+    border: 1px solid var(--border); border-radius: 16px;
+    box-shadow: var(--shadow-dlg);
+    display: flex; flex-direction: column;
+    transform: scale(.96); transition: transform .15s ease-out;
+  }
+  .scrim.open .dialog { transform: scale(1); }
+  .dlg-header {
+    flex: none; height: 68px; padding: 16px 24px 0;
+    border-bottom: 1px solid var(--border-muted);
+    font-size: 20px; font-weight: 700; line-height: 28px; color: var(--text-1);
+  }
+  .dlg-body { flex: 1; padding: 16px 24px; overflow: auto; }
+  .dlg-body .p1 { font-size: 14px; line-height: 28px; color: var(--text-1); }
+  .dlg-body .p2 { margin-top: 8px; font-size: 14px; line-height: 28px; color: var(--text-2); }
+  .dlg-footer {
+    flex: none; height: 72px; border-top: 1px solid var(--border-muted);
+    display: flex; align-items: center; justify-content: flex-end;
+    gap: 8px; padding: 0 24px;
+  }
+
+  /* ── 轻提示（ui_kit 轻提示家族：绿半透 pill） ── */
+  .toast {
+    position: fixed; z-index: 120; left: 50%; top: 38%; transform: translateX(-50%);
+    height: 36px; display: flex; align-items: center; padding: 0 16px; min-width: 80px;
+    background: var(--toast-bg);
+    border: 1px solid var(--toast-ink); border-radius: 6px;
+    color: var(--toast-ink); font-size: 14px;
+    opacity: 0; pointer-events: none; transition: opacity .1s ease-out;
+  }
+  .toast.show { opacity: 1; }
+
+  /* ── 减弱动态效果：全动效瞬切 ── */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body class="theme-light">
+
+<!-- 工具条：demo 演示骨架（非设计对象） -->
+<div class="toolbar">
+  <b>need#583 MFA 绑定面板 demo</b>
+  <span class="note">正确码 123456 · 错 5 次锁定 30 秒（演示档，真值 5 分钟） · 二维码为示意占位</span>
+  <span class="tb-spread"></span>
+  <span class="tb-group">
+    <span class="tb-label">状态</span>
+    <button class="tb-btn" data-state="off">服务关</button>
+    <button class="tb-btn" data-state="unbound">未绑定</button>
+    <button class="tb-btn" data-state="collapsed">收起</button>
+    <button class="tb-btn" data-state="bound">已绑定</button>
+    <span class="tb-state" id="stateLabel">未绑定·展开</span>
+  </span>
+  <span class="tb-group">
+    <span class="tb-label">主题</span>
+    <button class="tb-btn" id="themeBtn">深色</button>
+  </span>
+  <span class="tb-group">
+    <span class="tb-label">卡宽</span>
+    <button class="tb-btn" data-width="520">520</button>
+    <button class="tb-btn" data-width="730">730</button>
+    <button class="tb-btn" data-width="840">840</button>
+    <input type="range" id="widthSlider" min="400" max="900" value="520" step="1">
+    <span class="tb-state" id="widthLabel">520 · 堆叠</span>
+  </span>
+</div>
+
+<div class="canvas">
+  <div class="card" id="card">
+    <div class="card-title">网页终端</div>
+    <div class="card-hint">开启后，同一局域网内的设备可访问本机终端。</div>
+
+    <div class="switch-row">
+      <span class="switch-label" id="switchLabel">启用网页终端</span>
+      <button class="wswitch on" id="svcSwitch" role="switch" aria-checked="true" aria-label="启用网页终端"></button>
+    </div>
+
+    <div class="port-row">
+      <span class="port-label">端口</span>
+      <span class="port-value" id="portValue">7878</span>
+      <span class="port-hint">服务运行时不可修改</span>
+    </div>
+
+    <div class="band" id="band">
+      <!-- 左列：验证器绑定（本次重做对象） -->
+      <div class="col-left">
+        <div class="group-title">验证器绑定</div>
+        <div id="bindPanel"></div>
+      </div>
+      <!-- 右列：自诊信息（现状保留，仅还原视觉） -->
+      <div class="col-right">
+        <div class="group-title">自诊信息</div>
+        <div class="diag-row"><span class="diag-label">监听地址</span><span class="diag-value" id="diagAddr">0.0.0.0:7878（局域网可见）</span></div>
+        <div class="diag-row"><span class="diag-label">在线设备</span><span class="diag-value" id="diagOnline">2</span></div>
+        <div class="diag-row"><span class="diag-label">最近登录</span><span class="diag-value">12-02 14:30</span></div>
+        <div class="fw-hint">手机连不上？若为首次启动，请在 Windows 防火墙中允许 DevDesk 访问专用网络。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- D1 解绑弹窗 -->
+<div class="scrim" id="scrim">
+  <div class="dialog" role="dialog" aria-modal="true" aria-label="解绑验证器">
+    <div class="dlg-header">解绑验证器？</div>
+    <div class="dlg-body">
+      <p class="p1">解绑后所有网页登录立即失效，需要重新绑定才能继续使用动态码登录。</p>
+      <p class="p2">下次绑定将生成新密钥，手机验证器里的旧条目自动作废。</p>
+    </div>
+    <div class="dlg-footer">
+      <button class="btn btn-secondary" id="dlgCancel">取消</button>
+      <button class="btn btn-danger" id="dlgConfirm">解绑</button>
+    </div>
+  </div>
+</div>
+
+<!-- 轻提示 -->
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+  // ── demo 状态机（设计文档 §3） ──
+  var svcOn = true;            // 服务开关
+  var bindState = "unbound";   // unbound | collapsed | bound
+  var attempts = 5;            // 剩余尝试（后端策略参数，demo 取 5）
+  var locked = false, lockLeft = 0, lockTimer = null, busy = false;
+  var CORRECT = "123456";      // demo 演示码
+  var LOCK_SEC = 30;           // 演示档 30 秒（真值 5 分钟，见设计文档 §14）
+
+  var $ = function (id) { return document.getElementById(id); };
+  var card = $("card"), band = $("band"), panel = $("bindPanel");
+  var codeInput, confirmBtn;
+
+  // ── 二维码示意点阵（占位：真码渲染层另行修像素对齐） ──
+  function buildQr() {
+    var box = document.createElement("div");
+    box.className = "qr";
+    var grid = document.createElement("div");
+    grid.className = "qr-grid";
+    var N = 21;
+    var inFinder = function (r, c) {
+      return (r < 7 && c < 7) || (r < 7 && c >= 14) || (r >= 14 && c < 7);
+    };
+    var finderDark = function (rr, cc) {
+      if (rr === 0 || rr === 6 || cc === 0 || cc === 6) return true;
+      return rr >= 2 && rr <= 4 && cc >= 2 && cc <= 4;
+    };
+    for (var r = 0; r < N; r++) {
+      for (var c = 0; c < N; c++) {
+        var cell = document.createElement("i");
+        if (inFinder(r, c)) {
+          var rr = r >= 14 ? r - 14 : r, cc = c >= 14 ? c - 14 : c;
+          if (finderDark(rr, cc)) cell.className = "d";
+        } else if ((r + c) % 2 === 0 ? Math.random() < .5 : Math.random() < .42) {
+          cell.className = "d";
+        }
+        grid.appendChild(cell);
+      }
+    }
+    box.appendChild(grid);
+    return box;
+  }
+
+  // ── 各状态面板（设计文档 §4） ──
+  function panelS0() {
+    return '<div class="panel"><div class="s0-row">开启网页终端后可在此绑定</div></div>';
+  }
+  function panelS1(loading) {
+    var h = '<div class="panel"><div class="qr-row"><div id="qrSlot"></div>' +
+      '<div class="steps">' +
+      '<div class="step"><span class="step-no">1</span><span>用验证器 App 扫二维码</span></div>' +
+      '<div class="step"><span class="step-no">2</span><span>输入 App 上显示的 6 位数字</span></div>' +
+      '<div class="steps-note">微信、Google 等验证器 App 均可</div>' +
+      '</div></div>' +
+      '<div class="confirm-row" id="confirmRow">' +
+      '<input class="code-input" id="codeInput" inputmode="numeric" autocomplete="off" ' +
+      'placeholder="输入 6 位数字" maxlength="6" aria-label="验证器 6 位码">' +
+      '<button class="btn btn-primary" id="confirmBtn">确认绑定</button>' +
+      '</div>' +
+      '<div class="error-row" id="errorRow" style="display:none"></div>' +
+      '<div class="skip-row"><button class="btn-text" id="skipBtn">暂不绑定，稍后再说</button></div>' +
+      '</div>';
+    return h;
+  }
+  function panelS4() {
+    return '<div class="panel">' +
+      '<div class="collapsed-row"><span class="collapsed-text">尚未绑定——网页登录暂不需要动态码</span>' +
+      '<button class="btn btn-secondary" id="startBtn">开始绑定</button></div>' +
+      '<div class="collapsed-note">绑定后，网页登录需输入验证器 6 位码</div>' +
+      '</div>';
+  }
+  function panelS5() {
+    return '<div class="panel">' +
+      '<div class="bound-status"><span class="bound-dot"></span>验证器已绑定</div>' +
+      '<div class="bound-info">绑定时间：12-02 14:30</div>' +
+      '<div class="bound-note">网页登录时需输入验证器 6 位码</div>' +
+      '<div class="bound-actions"><button class="btn btn-danger" id="unbindBtn">解绑</button></div>' +
+      '</div>';
+  }
+
+  // ── 渲染 ──
+  function render(loading) {
+    clearLock();
+    if (!svcOn) {
+      panel.innerHTML = panelS0();
+    } else if (bindState === "unbound") {
+      panel.innerHTML = panelS1(loading);
+      if (loading) {
+        // QR 加载占位（现状形态保留：生成中）
+        $("qrSlot").innerHTML = '<div class="qr qr-loading">二维码生成中…</div>';
+      } else {
+        $("qrSlot").appendChild(buildQr());
+      }
+      codeInput = $("codeInput"); confirmBtn = $("confirmBtn");
+      bindInputEvents();
+      updateConfirmDisabled();
+      if (locked) renderLock();
+    } else if (bindState === "collapsed") {
+      panel.innerHTML = panelS4();
+      $("startBtn").addEventListener("click", function () {
+        bindState = "unbound"; attempts = 5; locked = false;
+        render(true);                                  // 密钥生成中（占位）
+        setTimeout(function () { render(false); }, 500); // 生成完毕 → 新二维码
+      });
+    } else {
+      panel.innerHTML = panelS5();
+      $("unbindBtn").addEventListener("click", openDialog);
+    }
+    $("stateLabel").textContent = stateName();
+    updateDiag();
+    updateStateButtons();
+  }
+  function stateName() {
+    if (!svcOn) return "服务关闭";
+    if (bindState === "unbound") return locked ? "未绑定·锁定" : "未绑定·展开";
+    if (bindState === "collapsed") return "未绑定·收起";
+    return "已绑定";
+  }
+  function updateDiag() {
+    $("diagAddr").textContent = svcOn ? "0.0.0.0:7878（局域网可见）" : "未监听";
+    $("diagOnline").textContent = svcOn ? "2" : "0";
+    $("svcSwitch").classList.toggle("on", svcOn);
+    $("svcSwitch").setAttribute("aria-checked", String(svcOn));
+  }
+  function updateStateButtons() {
+    var cur = !svcOn ? "off" : bindState;
+    document.querySelectorAll(".tb-btn[data-state]").forEach(function (b) {
+      b.classList.toggle("on", b.dataset.state === cur);
+    });
+  }
+
+  // ── 六位码输入（交互规格 §5） ──
+  function bindInputEvents() {
+    codeInput.addEventListener("input", function () {
+      var v = codeInput.value.replace(/\D/g, "").slice(0, 6);
+      if (v !== codeInput.value) codeInput.value = v;
+      updateConfirmDisabled();
+    });
+    codeInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); doConfirm(); }
+      if (e.key === "Escape") { codeInput.value = ""; updateConfirmDisabled(); }
+    });
+    confirmBtn.addEventListener("click", doConfirm);
+    $("skipBtn").addEventListener("click", function () {
+      bindState = "collapsed"; render();
+    });
+  }
+  function updateConfirmDisabled() {
+    if (!confirmBtn) return;
+    confirmBtn.disabled = locked || busy || codeInput.value.length !== 6;
+  }
+  function doConfirm() {
+    if (busy || locked || !codeInput || codeInput.value.length !== 6) return;
+    busy = true; confirmBtn.disabled = true; confirmBtn.textContent = "验证中…";
+    setTimeout(function () {
+      busy = false; confirmBtn.textContent = "确认绑定";
+      if (codeInput.value === CORRECT) {
+        bindState = "bound"; locked = false; attempts = 5;
+        render(); showToast("绑定成功");
+      } else {
+        attempts--;
+        if (attempts <= 0) { enterLock(); }
+        else {
+          showConfirmError(attempts === 1 ? "验证码不对，请对照 App 重输（最后 1 次尝试）"
+                                          : "验证码不对，请对照 App 重输（还剩 " + attempts + " 次）");
+          codeInput.select();
+        }
+        updateConfirmDisabled();
+      }
+    }, 600); // 演示延迟；本地 TOTP 校验瞬时（设计文档 §5）
+  }
+  function showConfirmError(msg) {
+    var row = $("errorRow");
+    row.textContent = msg; row.style.display = "block";
+    $("confirmRow").classList.remove("shake");
+    void $("confirmRow").offsetWidth; // 重触发一次性动效
+    $("confirmRow").classList.add("shake");
+  }
+
+  // ── 锁定（S3） ──
+  function enterLock() {
+    locked = true; lockLeft = LOCK_SEC;
+    renderLock();
+    lockTimer = setInterval(function () {
+      lockLeft--;
+      if (lockLeft <= 0) {
+        clearLock(); locked = false; attempts = 5;
+        if (codeInput) { codeInput.value = ""; }
+        render();
+      } else { renderLockText(); }
+    }, 1000);
+    $("stateLabel").textContent = stateName();
+  }
+  function renderLock() {
+    if (!codeInput) return;
+    codeInput.disabled = true; confirmBtn.disabled = true;
+    renderLockText();
+  }
+  function renderLockText() {
+    var row = $("errorRow");
+    row.style.display = "block";
+    row.textContent = "尝试次数过多，已锁定 · " + fmt(lockLeft);
+  }
+  function clearLock() {
+    if (lockTimer) { clearInterval(lockTimer); lockTimer = null; }
+  }
+  function fmt(s) { return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
+
+  // ── 解绑弹窗（D1） ──
+  var scrim = $("scrim");
+  function openDialog() {
+    scrim.classList.add("open");
+    $("dlgCancel").focus();   // 焦点落安全侧（取消），Enter 不至于直接解绑
+  }
+  function closeDialog() { scrim.classList.remove("open"); }
+  $("dlgCancel").addEventListener("click", closeDialog);
+  $("dlgConfirm").addEventListener("click", function () {
+    closeDialog();
+    bindState = "collapsed"; attempts = 5; locked = false;
+    render(); showToast("已解绑");
+  });
+  scrim.addEventListener("click", function (e) { if (e.target === scrim) closeDialog(); });
+
+  // ── 轻提示（1.5s 自动消失） ──
+  var toastEl = $("toast"), toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 1500);
+  }
+
+  // ── 服务开关（现状交互：关 → S0；开 → 落库态；展开态的密钥不跨关留存 → 收起） ──
+  $("svcSwitch").addEventListener("click", function () {
+    svcOn = !svcOn;
+    if (!svcOn) {
+      clearLock(); locked = false; attempts = 5;
+    } else if (bindState === "unbound") {
+      bindState = "collapsed";   // 未完成绑定的密钥已随服务关闭作废
+    }
+    render();
+  });
+
+  // ── 工具条：状态直达 / 主题 / 卡宽 ──
+  document.querySelectorAll(".tb-btn[data-state]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var s = b.dataset.state;
+      clearLock(); locked = false; busy = false; attempts = 5;
+      if (s === "off") { svcOn = false; }
+      else { svcOn = true; bindState = s; }
+      render();
+    });
+  });
+  $("themeBtn").addEventListener("click", function () {
+    var dark = document.body.classList.toggle("theme-dark");
+    document.body.classList.toggle("theme-light", !dark);
+    $("themeBtn").textContent = dark ? "浅色" : "深色";
+  });
+  function setCardW(w) {
+    card.style.width = w + "px";
+    $("widthSlider").value = w;
+    document.querySelectorAll(".tb-btn[data-width]").forEach(function (b) {
+      b.classList.toggle("on", Number(b.dataset.width) === w);
+    });
+  }
+  document.querySelectorAll(".tb-btn[data-width]").forEach(function (b) {
+    b.addEventListener("click", function () { setCardW(Number(b.dataset.width)); });
+  });
+  $("widthSlider").addEventListener("input", function () {
+    setCardW(Number(this.value));
+  });
+
+  // ── 堆叠/并排断点（设计文档 §8：内容区宽（卡宽扣除边框与 28×2 内轨）< 672 → 堆叠） ──
+  function applyBandMode() {
+    var w = Math.round(card.getBoundingClientRect().width);
+    var innerW = card.clientWidth - 56;   // clientWidth 已扣除边框
+    band.classList.toggle("stacked", innerW < 672);
+    $("widthLabel").textContent = w + " · " + (innerW < 672 ? "堆叠" : "并排");
+  }
+  if (window.ResizeObserver) { new ResizeObserver(applyBandMode).observe(card); }
+  else { window.addEventListener("resize", applyBandMode); }
+
+  // ── 全局 Esc：弹窗优先，其次清空输入 ──
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    if (scrim.classList.contains("open")) { closeDialog(); return; }
+    var active = document.activeElement;
+    if (active && active.id === "codeInput") { active.value = ""; updateConfirmDisabled(); }
+  });
+
+  render();
+  applyBandMode();
+})();
+</script>
+</body>
+</html>
