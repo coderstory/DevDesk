@@ -1,0 +1,734 @@
+<!--
+  need#541 主窗 logo 坍缩态 交互原型 Demo
+  声明：本 demo 仅作视觉与交互校准，不是实现蓝图；单文件自包含、无框架、无外部依赖，浏览器双击直开。
+  演示用，非真实窗口：窗口矩形按帧驱动的过渡在浏览器内按同一公式模拟，材质表现为名义值示意，不代表真机帧率与系统材质。
+  对应设计文档：docs/design/2026-12-03-need541-logo-collapse-design.md
+-->
+<!DOCTYPE html>
+<html lang="zh-CN" data-zcode-design data-theme="light" data-platform="macos" data-effect="off" data-motion="full">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DevDesk · need#541 主窗 logo 坍缩态 Demo</title>
+<style>
+  /* ===== 可调参数（设计文档 §3）===== */
+  :root {
+    /* 主题 token（与全站设计 demo 同源） */
+    --primary: #07C160; --surface: #FFFFFF; --background: #F5FAF7; --sidebar-bg: #F0FDF7;
+    --hover: #EEF6F1; --primary-soft: #E8F8EE; --border: #E5E7EB; --border-muted: #F3F4F6;
+    --text-1: #1F2937; --text-2: #4B5563; --text-3: #6B6D80; --error: #EF4444;
+    /* 动效 */
+    --dur-collapse: 240ms; --dur-expand: 240ms;
+    --ease-main: cubic-bezier(.215, .61, .355, 1);
+    --ease-jelly: cubic-bezier(.34, 1.56, .64, 1);
+    --dur-hover: 120ms; --dur-press: 100ms; --dur-rebound: 200ms; --press-scale: .96;
+    --tooltip-delay: 500ms;
+    /* logo 态几何 */
+    --logo-win: 72px; --logo-size: 48px; --logo-pad: 12px;
+  }
+  [data-theme="dark"] {
+    --primary: #36D399; --surface: #232120; --background: #1A1816; --sidebar-bg: #0F1F18;
+    --hover: #353231; --primary-soft: #0D3326; --border: #3A3735; --border-muted: #2A2826;
+    --text-1: #FAF9F5; --text-2: #C9C5BD; --text-3: #9A948A; --error: #F87171;
+  }
+  /* 窗口效果三档：clearColor 不透明度 / 侧栏铺色不透明度 */
+  [data-effect="off"] { --clear-alpha: 1; --tint-alpha: 1; }
+  [data-effect="translucent"] { --clear-alpha: .88; --tint-alpha: .72; }
+  [data-effect="frosted"] { --clear-alpha: .30; --tint-alpha: .15; }
+  /* 平台皮肤：系统圆角 / 字体 / 系统阴影示意 */
+  [data-platform="windows"] {
+    --radius: 8px; --font: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+    --win-shadow: 0 10px 28px rgba(0, 0, 0, .30), 0 0 0 1px rgba(0, 0, 0, .12);
+    --win-shadow-logo: 0 6px 18px rgba(0, 0, 0, .30), 0 0 0 1px rgba(0, 0, 0, .12);
+  }
+  [data-platform="macos"] {
+    --radius: 16px; --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    --win-shadow: 0 24px 56px rgba(0, 0, 0, .26), 0 0 0 1px rgba(0, 0, 0, .16);
+    --win-shadow-logo: 0 8px 22px rgba(0, 0, 0, .24), 0 0 0 1px rgba(0, 0, 0, .16);
+  }
+  [data-theme="dark"][data-platform="macos"] {
+    --win-shadow: 0 24px 56px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .12);
+    --win-shadow-logo: 0 8px 22px rgba(0, 0, 0, .50), 0 0 0 1px rgba(255, 255, 255, .12);
+  }
+  [data-theme="dark"][data-platform="windows"] {
+    --win-shadow: 0 10px 28px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .10);
+    --win-shadow-logo: 0 6px 18px rgba(0, 0, 0, .50), 0 0 0 1px rgba(255, 255, 255, .10);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: var(--font); font-size: 14px; color: var(--text-1);
+    background: #111315; display: flex; flex-direction: column; overflow: hidden;
+    -webkit-font-smoothing: antialiased; user-select: none;
+  }
+  [data-motion="reduced"] * { transition-duration: 0ms !important; }
+
+  /* ===== 顶栏：Demo 控制台（不属于产品界面） ===== */
+  .demo-bar {
+    flex: none; background: #1B1E22; color: #D5DBE1; border-bottom: 1px solid #2E3339;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 14px; font-size: 12px;
+  }
+  .demo-bar .tag { font-weight: 600; color: #36D399; padding-right: 8px; border-right: 1px solid #353B42; }
+  .demo-bar .warn { color: #FBBF24; font-weight: 600; }
+  .demo-bar label { display: inline-flex; align-items: center; gap: 5px; color: #A8B1BC; }
+  .demo-bar select, .demo-bar button {
+    height: 26px; padding: 0 9px; border-radius: 5px; border: 1px solid #3A4048; background: #262A30;
+    color: #E6EBF0; font: 12px var(--font); cursor: pointer;
+  }
+  .demo-bar select:hover, .demo-bar button:hover { background: #313740; }
+  .demo-bar select:disabled { opacity: .4; cursor: not-allowed; }
+  .demo-bar button.act { background: #0D3326; border-color: #36D399; color: #36D399; }
+  .demo-bar .hint { color: #7C8590; }
+  .demo-bar .event { color: #E6EBF0; }
+  .demo-bar .event b { color: #36D399; font-weight: 600; }
+  .demo-bar .st { color: #FBBF24; font-weight: 600; }
+
+  /* ===== 舞台：模拟桌面 ===== */
+  .stage-wrap { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; }
+  #stageBox { position: relative; flex: none; }
+  #stage { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; transform-origin: 0 0; overflow: hidden; border-radius: 6px; }
+  #wall {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(900px 600px at 18% 22%, rgba(255, 214, 170, .55), transparent 60%),
+      radial-gradient(800px 560px at 82% 18%, rgba(140, 190, 255, .48), transparent 60%),
+      radial-gradient(1000px 700px at 60% 95%, rgba(60, 140, 110, .6), transparent 62%),
+      linear-gradient(160deg, #39566E, #6D5B7B 55%, #2F4A55);
+  }
+  #wall::after {
+    content: ""; position: absolute; inset: 0;
+    background:
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, .06) 0 1px, transparent 1px 24px),
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, .06) 0 1px, transparent 1px 24px);
+  }
+
+  /* macOS 菜单栏 */
+  .menubar {
+    display: none; position: absolute; left: 0; top: 0; right: 0; height: 25px; z-index: 50;
+    align-items: center; gap: 18px; padding: 0 14px; font-size: 12px; font-weight: 600;
+    background: rgba(236, 236, 236, .62); color: #1D1D1F; backdrop-filter: blur(16px);
+  }
+  [data-theme="dark"] .menubar { background: rgba(28, 28, 30, .62); color: #F2F2F2; }
+  .menubar .r { margin-left: auto; display: flex; gap: 16px; font-weight: 400; }
+  .menubar .dev { font-weight: 700; }
+
+  /* Windows 任务栏 */
+  .taskbar {
+    display: none; position: absolute; left: 0; right: 0; bottom: 0; height: 48px; z-index: 50;
+    background: rgba(26, 28, 32, .88); color: #E6E6E6; backdrop-filter: blur(20px); font-size: 11px;
+  }
+  .tb-center { position: absolute; left: 50%; top: 0; height: 48px; transform: translateX(-50%); display: flex; gap: 4px; padding: 4px; }
+  .tb-ico { width: 40px; height: 40px; border-radius: 6px; display: grid; place-items: center; position: relative; cursor: default; }
+  .tb-ico:hover { background: rgba(255, 255, 255, .08); }
+  .tb-ico.app { cursor: pointer; }
+  .tb-ico .bar { position: absolute; bottom: 2px; left: 50%; width: 6px; height: 3px; border-radius: 2px; transform: translateX(-50%); background: #9A9A9A; }
+  .tb-ico.active .bar { width: 16px; background: #36D399; }
+  .tb-right { position: absolute; right: 10px; top: 0; height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 6px; }
+  .tb-tray { width: 28px; height: 32px; border-radius: 4px; display: grid; place-items: center; cursor: pointer; }
+  .tb-tray:hover { background: rgba(255, 255, 255, .08); }
+  .tb-clock { text-align: center; line-height: 1.25; }
+
+  /* macOS Dock */
+  .dock {
+    display: none; position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 50;
+    height: 66px; padding: 8px 10px; border-radius: 18px; gap: 8px;
+    background: rgba(236, 236, 236, .42); border: 1px solid rgba(255, 255, 255, .28); backdrop-filter: blur(22px);
+  }
+  [data-theme="dark"] .dock { background: rgba(40, 40, 44, .46); border-color: rgba(255, 255, 255, .12); }
+  .dk-ico { width: 48px; height: 48px; border-radius: 11px; display: grid; place-items: center; position: relative; cursor: default; color: #2B2B2E; }
+  [data-theme="dark"] .dk-ico { color: #E8E8EA; }
+  .dk-ico.app { cursor: pointer; }
+  .dk-ico .dot { position: absolute; bottom: -6px; left: 50%; width: 4px; height: 4px; border-radius: 50%; transform: translateX(-50%); background: rgba(0, 0, 0, .6); }
+  [data-theme="dark"] .dk-ico .dot { background: rgba(255, 255, 255, .7); }
+
+  [data-platform="windows"] .taskbar { display: block; }
+  [data-platform="macos"] .menubar, [data-platform="macos"] .dock { display: flex; }
+
+  /* ===== 主窗（过渡 = 逐帧改 left/top/width/height） ===== */
+  #win {
+    position: absolute; left: 0; top: 0; width: 1000px; height: 640px; overflow: hidden;
+    border-radius: var(--radius); box-shadow: var(--win-shadow); isolation: isolate; cursor: default;
+    background: color-mix(in srgb, var(--background) calc(var(--clear-alpha) * 100%), transparent);
+  }
+  [data-effect="frosted"] #win { backdrop-filter: blur(28px) saturate(1.3); -webkit-backdrop-filter: blur(28px) saturate(1.3); }
+  #win.logo-mode { box-shadow: var(--win-shadow-logo); }
+  /* logo 态面层：侧栏底色 */
+  #tint { position: absolute; inset: 0; z-index: 1; opacity: 0; pointer-events: none;
+    background: color-mix(in srgb, var(--sidebar-bg) calc(var(--tint-alpha) * 100%), transparent); }
+  /* logo 态悬停/按下底 */
+  #hoverTint { position: absolute; inset: 0; z-index: 3; opacity: 0; pointer-events: none; background: var(--hover);
+    transition: opacity var(--dur-hover) ease-out, background-color var(--dur-hover) ease-out; }
+  #win.logo-mode:hover #hoverTint { opacity: 1; }
+  #win.logo-mode.pressed #hoverTint { opacity: 1; background: var(--primary-soft); }
+
+  #content { position: absolute; left: 0; top: 0; z-index: 2; }
+  /* 过渡 logo 层：位于全部内容之上 */
+  #logoOL { position: absolute; z-index: 4; display: none; transform-origin: center center; }
+  #win.transitioning #brandLogo, #win.logo-mode #brandLogo { opacity: 0; }
+  #win.transitioning #logoOL, #win.logo-mode #logoOL { display: block; }
+
+  .logo { display: block; width: 100%; height: 100%; }
+  .logo .tile { fill: var(--primary); } .logo .win { fill: var(--surface); } .logo .st { stroke: var(--primary); }
+
+  /* 标题条 40 */
+  .tb { position: absolute; left: 0; top: 0; right: 0; height: 40px; cursor: default; }
+  .wbtn { position: absolute; top: 0; width: 46px; height: 40px; display: grid; place-items: center; color: var(--text-2);
+    transition: background-color var(--dur-hover) ease-out; }
+  .wbtn.close { right: 46px; } .wbtn.min { right: 0; }
+  .wbtn.min:hover { background: var(--hover); }
+  .wbtn.close:hover { background: var(--error); color: #fff; }
+  .wbtn svg { width: 12px; height: 12px; }
+
+  /* 侧栏 */
+  #sb { position: absolute; left: 0; top: 40px; bottom: 0; background: color-mix(in srgb, var(--sidebar-bg) calc(var(--tint-alpha) * 100%), transparent); }
+  #sbDiv { position: absolute; right: 0; top: 0; bottom: 0; width: 1px; background: var(--border); }
+  #brand { position: absolute; left: 0; width: 100%; cursor: default; }
+  #plate { position: absolute; background: var(--hover); opacity: 0; transition: opacity var(--dur-hover) ease-out, background-color var(--dur-hover) ease-out; }
+  #brand:hover #plate { opacity: 1; }
+  #brand.pressed #plate { opacity: 1; background: var(--primary-soft); }
+  #brandLogo { position: absolute; transform: scale(1); transform-origin: center center; }
+  #brand.pressed #brandLogo { transform: scale(var(--press-scale)); }
+  [data-motion="reduced"] #brand.pressed #brandLogo, [data-motion="reduced"] #logoOL.pressed { transform: none !important; }
+
+  #nav { position: absolute; left: 0; right: 0; overflow: hidden; padding: 0 8px; }
+  .item { display: flex; align-items: center; padding-left: 12px; border-radius: 8px; color: var(--text-2); gap: 12px; }
+  .item .ic { width: 28px; height: 28px; flex: none; display: grid; place-items: center; }
+  .item .ic svg { width: 18px; height: 18px; }
+  .item.sel { background: color-mix(in srgb, var(--surface) 78%, transparent); color: var(--text-1); box-shadow: inset 2px 0 0 var(--primary); }
+  #sb.collapsed .item { padding-left: 0; justify-content: center; gap: 0; }
+  #sb.collapsed .item .lb { display: none; }
+  #toggle { position: absolute; left: 50%; transform: translateX(-50%); border-radius: 50%; border: 1px solid var(--border); display: grid; place-items: center; color: var(--text-2); }
+  #toggle svg { width: 14px; height: 14px; }
+  #sb.collapsed #toggle .lb2 { display: none; } #toggle .lb1 { display: none; } #sb.collapsed #toggle .lb1 { display: block; }
+
+  /* 页面（演示数据） */
+  #page { position: absolute; top: 40px; right: 0; bottom: 0; padding: 20px 24px; overflow: hidden; }
+  .ph { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+  .ph h1 { font-size: 18px; font-weight: 600; }
+  .ph span { font-size: 12px; color: var(--text-3); }
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 300px)); gap: 16px; }
+  .card { background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--border-muted); border-radius: 8px; padding: 16px; }
+  .card h2 { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+  .card p { font-size: 12px; line-height: 1.6; color: var(--text-3); }
+
+  /* 提示框 */
+  #tip { position: absolute; z-index: 5; left: 0; top: 0; opacity: 0; pointer-events: none; white-space: nowrap;
+    background: var(--surface); color: var(--text-1); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px;
+    font-size: 12px; font-weight: 400; box-shadow: 0 4px 12px rgba(0, 0, 0, .12);
+    transition: opacity var(--dur-hover) ease-out; }
+  [data-theme="dark"] #tip { box-shadow: 0 4px 12px rgba(0, 0, 0, .45); }
+  #tip.on { opacity: 1; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="dd-logo" viewBox="0 0 240 240">
+    <rect style="fill:var(--primary)" x="0" y="0" width="240" height="240" rx="52"/>
+    <rect style="fill:var(--surface)" x="38" y="54" width="164" height="132" rx="22"/>
+    <polyline style="stroke:var(--primary)" points="108,94 80,118 108,142" fill="none" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+    <line style="stroke:var(--primary)" x1="124" y1="142" x2="160" y2="142" stroke-width="13" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-x" viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/></symbol>
+  <symbol id="i-min" viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 2h8l4 4v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM14 2v4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-git" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M6 7.2v9.6M18 8.2c0 5-6 3-9.8 5.6"/></g></symbol>
+  <symbol id="i-todo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12.5 3 3 5.5-6.5"/></g></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></g></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 18 5.5-5.5 4 4 3-3L20 17"/></g></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></g></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m7 9 3 3-3 3M12.5 15H17"/></g></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></g></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5M12 7.6v.3"/></g></symbol>
+  <symbol id="i-chl" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chr" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-win" viewBox="0 0 24 24"><path d="M3 5.5 12 4v8H3zM13 3.8 21 3v9h-8zM3 13h9v7l-9-1.2zM13 13h8v8l-8-.8z" fill="currentColor"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="m15.5 15.5 4.5 4.5"/></g></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" fill="currentColor"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 6-5 12 0 18M12 3c5 6 5 12 0 18"/></g></symbol>
+  <symbol id="i-face" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" fill="currentColor" opacity=".18"/><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M12 6v5M8 15c1.2 1.6 2.6 2.3 4 2.3s2.8-.7 4-2.3"/><path d="M7.5 9.5v1M16.5 9.5v1" stroke-width="2.2"/></g></symbol>
+  <symbol id="i-pad" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="7" cy="7" r="2.2"/><circle cx="17" cy="7" r="2.2"/><circle cx="7" cy="17" r="2.2"/><circle cx="17" cy="17" r="2.2"/><circle cx="12" cy="12" r="2.2"/></g></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/></g></symbol>
+</svg>
+
+<div class="demo-bar">
+  <span class="tag">need#541</span>
+  <span class="warn">演示用，非真实窗口</span>
+  <label>平台 <select id="cPlatform"><option value="macos">macOS</option><option value="windows">Windows</option></select></label>
+  <label>主题 <select id="cTheme"><option value="light">浅色</option><option value="dark">深色</option></select></label>
+  <label>窗口效果 <select id="cEffect"><option value="off">关闭</option><option value="translucent">半透</option><option value="frosted">磨砂</option></select></label>
+  <label>减弱动态效果 <select id="cMotion"><option value="full">关</option><option value="reduced">开</option></select></label>
+  <label>侧边栏 <select id="cSidebar"><option value="200">展开 200</option><option value="72">折叠 72</option><option value="0">全屏隐藏 0</option></select></label>
+  <label>窗口 <select id="cWin"><option value="normal">普通</option><option value="max">最大化</option></select></label>
+  <button id="bTaskbar" class="act" title="F-05">任务栏 / Dock 点击</button>
+  <button id="bTray">托盘显示主窗</button>
+  <button id="bHotkey">显示 / 隐藏热键</button>
+  <button id="bSecond">二次启动</button>
+  <button id="bOpen">打开文件</button>
+  <button id="bReset">重置</button>
+  <span class="st" id="status"></span>
+  <span class="event" id="event">双击左上角 logo 开始</span>
+</div>
+
+<div class="stage-wrap" id="stageWrap">
+  <div id="stageBox">
+    <div id="stage">
+      <div id="wall"></div>
+      <div class="menubar"><span class="dev">DevDesk</span><span>文件</span><span>编辑</span><span>显示</span><span>窗口</span></div>
+      <div class="taskbar">
+        <div class="tb-center">
+          <div class="tb-ico"><svg width="20" height="20"><use href="#i-win"/></svg></div>
+          <div class="tb-ico"><svg width="18" height="18"><use href="#i-search"/></svg></div>
+          <div class="tb-ico"><svg width="20" height="20"><use href="#i-folder"/></svg></div>
+          <div class="tb-ico"><svg width="20" height="20"><use href="#i-globe"/></svg></div>
+          <div class="tb-ico app active" id="tbApp"><svg width="22" height="22"><use href="#dd-logo"/></svg><span class="bar"></span></div>
+        </div>
+        <div class="tb-right">
+          <div class="tb-tray" id="tbTray" title="DevDesk 托盘"><svg width="16" height="16"><use href="#dd-logo"/></svg></div>
+        </div>
+      </div>
+      <div class="dock">
+        <div class="dk-ico"><svg width="40" height="40"><use href="#i-face"/></svg></div>
+        <div class="dk-ico"><svg width="34" height="34"><use href="#i-pad"/></svg></div>
+        <div class="dk-ico"><svg width="34" height="34"><use href="#i-globe"/></svg></div>
+        <div class="dk-ico app" id="dkApp"><svg width="44" height="44"><use href="#dd-logo"/></svg><span class="dot"></span></div>
+        <div class="dk-ico"><svg width="32" height="32"><use href="#i-trash"/></svg></div>
+      </div>
+
+      <div id="win">
+        <div id="tint"></div>
+        <div id="content">
+          <div class="tb" id="tb">
+            <div class="wbtn close"><svg><use href="#i-x"/></svg></div>
+            <div class="wbtn min"><svg><use href="#i-min"/></svg></div>
+          </div>
+          <div id="sb">
+            <div id="brand"><div id="plate"></div><div id="brandLogo"><svg class="logo"><use href="#dd-logo"/></svg></div></div>
+            <div id="nav"></div>
+            <div id="toggle"><svg class="lb2"><use href="#i-chl"/></svg><svg class="lb1"><use href="#i-chr"/></svg></div>
+            <div id="sbDiv"></div>
+          </div>
+          <div id="page">
+            <div class="ph"><h1>首页</h1><span>演示数据</span></div>
+            <div class="cards">
+              <div class="card"><h2>今日概览</h2><p>这里是首页的示意内容，仅用于还原主窗外貌。</p></div>
+              <div class="card"><h2>待办</h2><p>共 6 项，2 项今日到期。</p></div>
+              <div class="card"><h2>调度</h2><p>最近一次运行：10 分钟前。</p></div>
+              <div class="card"><h2>终端</h2><p>3 个会话。</p></div>
+            </div>
+          </div>
+        </div>
+        <div id="hoverTint"></div>
+        <div id="logoOL"><svg class="logo"><use href="#dd-logo"/></svg></div>
+        <div id="tip">双击收起为 logo</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const $ = function (s) { return document.querySelector(s); };
+  const root = document.documentElement;
+  const stage = $('#stage'), stageBox = $('#stageBox'), wrap = $('#stageWrap');
+  const win = $('#win'), content = $('#content'), tint = $('#tint'), hoverTint = $('#hoverTint'), logoOL = $('#logoOL'), tip = $('#tip');
+  const sb = $('#sb'), brand = $('#brand'), brandLogo = $('#brandLogo'), plate = $('#plate'), nav = $('#nav'), page = $('#page'), toggle = $('#toggle'), tb = $('#tb');
+  const statusEl = $('#status'), evEl = $('#event');
+
+  const TITLE_H = 40, SIDE = 72, LOGO = 48, DUR = 240, DBL_MS = 500, DBL_PX = 4;
+  const NORMAL = { x: 140, y: 64, w: 1000, h: 640 };
+  const S = { platform: 'macos', theme: 'light', effect: 'off', motion: 'full', sidebarW: 200, max: false,
+    mode: 'expanded', anim: null, R0: Object.assign({}, NORMAL), saved: null, logoRect: null, pend: null };
+  let scale = 1, testLog = [];
+
+  const reduced = function () { return S.motion === 'reduced'; };
+  const ease = function (t) { return 1 - Math.pow(1 - t, 3); };
+  const lerp = function (a, b, t) { return a + (b - a) * t; };
+  const lerpR = function (a, b, t) { return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), w: lerp(a.w, b.w, t), h: lerp(a.h, b.h, t) }; };
+  const center = function (r) { return { x: r.x + r.w / 2, y: r.y + r.h / 2 }; };
+  const workArea = function () { return S.platform === 'windows' ? { x: 0, y: 0, w: 1280, h: 752 } : { x: 0, y: 25, w: 1280, h: 707 }; };
+  function clampRect(r, wa) {
+    let x = r.x, y = r.y;
+    if (x < wa.x) x = wa.x;
+    if (y < wa.y) y = wa.y;
+    if (x + r.w > wa.x + wa.w) x = wa.x + wa.w - r.w;
+    if (y + r.h > wa.y + wa.h) y = wa.y + wa.h - r.h;
+    return { x: x, y: y, w: r.w, h: r.h };
+  }
+  // 侧栏几何 = 仓内公式同款（src/app_sidebar.cpp:267-309）
+  function sidebarGeom(W, availH) {
+    let topPad = 32, brandNavGap = 28, gap = 4, itemH = 40, toggleSize = 32, toggleZoneH = 50.6;
+    if (availH < 680) { topPad = 12; brandNavGap = 12; gap = 2; itemH = 36; toggleSize = 29; toggleZoneH = 47.2; }
+    else if (availH < 712) { topPad = 16; brandNavGap = 16; toggleSize = 29; toggleZoneH = 47.2; }
+    const slotH = availH - topPad - brandNavGap - toggleZoneH - 4 * itemH - 16;
+    const logoSize = W === 72 ? 48 : Math.max(40, 0.55 * Math.min(W - 32, slotH));
+    let brandH = 56;
+    if (logoSize >= 56) { brandH = logoSize + 16; topPad -= 4; brandNavGap -= 4; }
+    return { topPad: topPad, brandNavGap: brandNavGap, gap: gap, itemH: itemH, toggleSize: toggleSize, toggleZoneH: toggleZoneH,
+      logoSize: logoSize, brandH: brandH, navStart: topPad + brandH + brandNavGap };
+  }
+  // C = 品牌瓦中心（舞台坐标 = 屏幕坐标）
+  function logoCenter(R, W) {
+    if (W <= 0) return null;
+    const g = sidebarGeom(W, R.h - TITLE_H);
+    return { x: R.x + W / 2, y: R.y + TITLE_H + g.topPad + g.brandH / 2, s: g.logoSize };
+  }
+  function setWinRect(r) {
+    win.style.left = r.x + 'px'; win.style.top = r.y + 'px'; win.style.width = r.w + 'px'; win.style.height = r.h + 'px';
+  }
+  function curScale(el) {
+    const tr = getComputedStyle(el).transform;
+    if (!tr || tr === 'none') return 1;
+    return new DOMMatrixReadOnly(tr).a;
+  }
+  function log(m) { evEl.innerHTML = m; testLog.push(m); status(); }
+  function status() {
+    let s;
+    if (S.anim) s = (S.anim.kind === 'collapse' ? '坍缩动画中' : '展开动画中');
+    else if (S.mode === 'logo') s = 'logo 态 72×72';
+    else s = '展开态 ' + Math.round(S.R0.w) + '×' + Math.round(S.R0.h) + (S.max ? '（最大化）' : '');
+    statusEl.textContent = '状态：' + s + '｜侧栏 ' + S.sidebarW;
+  }
+
+  const ITEMS = [['i-home', '首页'], ['i-doc', 'Markdown'], ['i-git', 'Git'], ['i-todo', '待办'], ['i-cal', '调度'], ['i-bolt', '代理'],
+    ['i-img', '壁纸'], ['i-grid', 'MCP'], ['i-term', '终端'], ['i-gear', '设置'], ['i-info', '关于']];
+  ITEMS.forEach(function (it, i) {
+    const el = document.createElement('div');
+    el.className = 'item' + (i === 0 ? ' sel' : '');
+    el.innerHTML = '<span class="ic"><svg><use href="#' + it[0] + '"/></svg></span><span class="lb">' + it[1] + '</span>';
+    nav.appendChild(el);
+  });
+
+  // 展开态布局（过渡期间按此冻结）
+  function layoutFor(R, W) {
+    const g = sidebarGeom(W, R.h - TITLE_H);
+    content.style.width = R.w + 'px'; content.style.height = R.h + 'px';
+    sb.style.display = W > 0 ? 'block' : 'none'; sb.style.width = W + 'px';
+    sb.classList.toggle('collapsed', W === 72);
+    page.style.left = Math.max(W, 0) + 'px';
+    brand.style.top = g.topPad + 'px'; brand.style.height = g.brandH + 'px';
+    const s = g.logoSize;
+    brandLogo.style.width = brandLogo.style.height = s + 'px';
+    brandLogo.style.left = ((W - s) / 2) + 'px'; brandLogo.style.top = ((g.brandH - s) / 2) + 'px';
+    plate.style.width = plate.style.height = (s + 8) + 'px';
+    plate.style.left = ((W - s) / 2 - 4) + 'px'; plate.style.top = ((g.brandH - s) / 2 - 4) + 'px';
+    plate.style.borderRadius = (52 / 240 * s + 4).toFixed(2) + 'px';
+    nav.style.top = g.navStart + 'px'; nav.style.bottom = g.toggleZoneH + 'px';
+    nav.querySelectorAll('.item').forEach(function (el) { el.style.height = g.itemH + 'px'; el.style.marginBottom = g.gap + 'px'; });
+    toggle.style.width = toggle.style.height = g.toggleSize + 'px';
+    toggle.style.bottom = ((g.toggleZoneH - g.toggleSize) / 2 - 4) + 'px';
+    setWinRect(R);
+    return g;
+  }
+  function relayout() { layoutFor(S.R0, S.sidebarW); }
+
+  // ---- 过渡 ----
+  function renderFrame(t) {
+    const a = S.anim, e = ease(t);
+    const R = lerpR(a.Ra, a.Rb, e);
+    setWinRect(R);
+    const cx = lerp(a.Ca.x, a.Cb.x, e), cy = lerp(a.Ca.y, a.Cb.y, e), s = lerp(a.sa, a.sb, e);
+    logoOL.style.left = (cx - R.x - s / 2) + 'px'; logoOL.style.top = (cy - R.y - s / 2) + 'px';
+    logoOL.style.width = logoOL.style.height = s + 'px';
+    logoOL.style.transform = 'scale(' + lerp(a.k0, 1, e).toFixed(4) + ')';
+    let co, to;
+    if (a.kind === 'collapse') { co = Math.max(0, 1 - t / 0.5); to = e; }
+    else { co = Math.max(0, (t - 0.5) / 0.5); to = 1 - e; }
+    content.style.display = co > 0 ? 'block' : 'none'; content.style.opacity = co.toFixed(3);
+    tint.style.opacity = to.toFixed(3);
+  }
+  function loop() {
+    const a = S.anim; if (!a) return;
+    const t = Math.min(1, (performance.now() - a.t0) / DUR);
+    renderFrame(t);
+    if (t < 1) requestAnimationFrame(loop); else finish();
+  }
+  function placeOverlayFixed() { // logo 态：logo 居中于窗口
+    logoOL.style.left = logoOL.style.top = (SIDE - LOGO) / 2 + 'px';
+    logoOL.style.width = logoOL.style.height = LOGO + 'px';
+    logoOL.style.transform = 'scale(1)';
+  }
+  function finish() {
+    const a = S.anim; S.anim = null;
+    win.classList.remove('transitioning');
+    if (a.kind === 'collapse') {
+      S.mode = 'logo'; S.logoRect = Object.assign({}, a.Rb);
+      setWinRect(S.logoRect); content.style.display = 'none'; content.style.opacity = 0; tint.style.opacity = 1;
+      placeOverlayFixed(); win.classList.add('logo-mode');
+      log('坍缩完成：logo 态（拖动可移位，双击展开）');
+    } else {
+      S.mode = 'expanded'; S.R0 = Object.assign({}, a.Rb); S.max = S.saved ? S.saved.max : false; S.logoRect = null;
+      win.classList.remove('logo-mode'); logoOL.style.transform = 'scale(1)';
+      relayout(); content.style.display = 'block'; content.style.opacity = 1; tint.style.opacity = 0;
+      log('展开完成：回到坍缩前的位置、尺寸与窗口状态');
+    }
+    syncControls();
+    if (S.pend) { const p = S.pend; S.pend = null; startExpand(p); }
+  }
+  function startCollapse(src) {
+    if (S.anim) { log('<b>忽略</b>：动画进行中（D7）'); return; }
+    if (S.mode !== 'expanded') return;
+    if (S.sidebarW <= 0) { log('侧栏宽 0：logo 不显示，坍缩入口不可用（D8）'); return; }
+    const c = logoCenter(S.R0, S.sidebarW); if (!c) return;
+    const R1 = clampRect({ x: c.x - SIDE / 2, y: c.y - SIDE / 2, w: SIDE, h: SIDE }, workArea());
+    S.saved = { R: Object.assign({}, S.R0), max: S.max, sidebarW: S.sidebarW };
+    S.anim = { kind: 'collapse', t0: performance.now(), Ra: Object.assign({}, S.R0), Rb: R1, Ca: { x: c.x, y: c.y }, Cb: center(R1), sa: c.s, sb: LOGO, k0: curScale(brandLogo) };
+    hideTip(); brand.classList.remove('pressed'); brandLogo.style.transform = '';
+    win.classList.add('transitioning');
+    log(src + ' → ' + (reduced() ? '减弱动态效果：无动画直切' : '坍缩 240 ms，logo 中心钉住'));
+    status();
+    if (reduced()) { renderFrame(1); finish(); } else requestAnimationFrame(loop);
+  }
+  function startExpand(src) {
+    if (S.mode !== 'logo') return;
+    if (S.anim) { S.pend = src; log('<b>挂起</b>：动画进行中，结束后立即展开'); return; }
+    const sv = S.saved; if (!sv) return;
+    const R0 = sv.max ? workArea() : sv.R;
+    const c = logoCenter(R0, sv.sidebarW) || { x: R0.x + 36, y: R0.y + 100, s: 48 };
+    layoutFor(R0, sv.sidebarW); // 版式按展开后尺寸冻结
+    content.style.display = 'none'; content.style.opacity = 0;
+    win.classList.remove('logo-mode'); win.classList.add('transitioning'); win.classList.remove('pressed');
+    logoOL.style.transition = 'none'; logoOL.style.transform = 'scale(1)';
+    S.anim = { kind: 'expand', t0: performance.now(), Ra: Object.assign({}, S.logoRect), Rb: R0, Ca: center(S.logoRect), Cb: { x: c.x, y: c.y }, sa: LOGO, sb: c.s, k0: curScale(logoOL) };
+    const moved = Math.abs(S.anim.Ca.x - c.x) > 0.5 || Math.abs(S.anim.Ca.y - c.y) > 0.5;
+    log(src + ' → ' + (reduced() ? '减弱动态效果：无动画直切' : '展开 240 ms' + (moved ? '，logo 飞回侧栏原位' : '，logo 原地放大')));
+    status();
+    if (reduced()) { renderFrame(1); finish(); } else requestAnimationFrame(loop);
+  }
+
+  // ---- 提示框 ----
+  let tipTimer = 0;
+  function showTip() {
+    const pr = plate.getBoundingClientRect(), wr = win.getBoundingClientRect();
+    const pw = tip.offsetWidth;
+    const cx = (pr.left + pr.width / 2 - wr.left) / (scale);
+    const top = (pr.bottom - wr.top) / scale + 8;
+    let left = cx - pw / 2; left = Math.max(8, Math.min(left, S.R0.w - pw - 8));
+    tip.style.left = left + 'px'; tip.style.top = top + 'px'; tip.classList.add('on');
+  }
+  function hideTip() { clearTimeout(tipTimer); tip.classList.remove('on'); }
+  brand.addEventListener('mouseenter', function () { if (S.anim) return; clearTimeout(tipTimer); tipTimer = setTimeout(showTip, 500); });
+  brand.addEventListener('mouseleave', hideTip);
+
+  // ---- 展开态 logo：按压果冻 + 自计双击（F-01）----
+  let pd = null, lastClick = { t: 0, x: 0, y: 0 };
+  brand.addEventListener('pointerdown', function (e) {
+    if (S.anim) return; pd = { x: e.clientX, y: e.clientY };
+    brand.classList.add('pressed'); brandLogo.style.transition = 'transform 100ms ease-out';
+  });
+  brand.addEventListener('pointerup', function (e) {
+    if (!pd) return;
+    const moved = Math.hypot(e.clientX - pd.x, e.clientY - pd.y) > DBL_PX; pd = null;
+    brand.classList.remove('pressed'); brandLogo.style.transition = 'transform 200ms ' + (reduced() ? 'step-end' : 'cubic-bezier(.34,1.56,.64,1)');
+    if (moved) return;
+    const now = performance.now();
+    if (now - lastClick.t <= DBL_MS && Math.hypot(e.clientX - lastClick.x, e.clientY - lastClick.y) <= DBL_PX) { lastClick.t = 0; startCollapse('<b>F-01</b> 双击侧栏 logo'); }
+    else { lastClick = { t: now, x: e.clientX, y: e.clientY }; }
+  });
+  brand.addEventListener('pointerleave', function () { if (pd) { pd = null; brand.classList.remove('pressed'); } });
+
+  // ---- 展开态：拖标题条移窗（演示窗口位置任意）----
+  let wdrag = null;
+  tb.addEventListener('pointerdown', function (e) {
+    if (S.anim || S.mode !== 'expanded' || S.max || e.target.closest('.wbtn')) return;
+    wdrag = { x: e.clientX, y: e.clientY, ox: S.R0.x, oy: S.R0.y }; tb.setPointerCapture(e.pointerId);
+  });
+  tb.addEventListener('pointermove', function (e) {
+    if (!wdrag) return;
+    S.R0.x = wdrag.ox + (e.clientX - wdrag.x) / scale; S.R0.y = wdrag.oy + (e.clientY - wdrag.y) / scale;
+    setWinRect(S.R0); if (tip.classList.contains('on')) showTip();
+  });
+  tb.addEventListener('pointerup', function () { if (wdrag) { wdrag = null; status(); } });
+
+  // ---- logo 态：悬停/按下/拖动 + 双击（F-03 / F-04）----
+  let drag = null, lastLogo = { t: 0, x: 0, y: 0 };
+  win.addEventListener('pointerdown', function (e) {
+    if (S.mode !== 'logo' || S.anim) return;
+    drag = { x: e.clientX, y: e.clientY, ox: S.logoRect.x, oy: S.logoRect.y, moved: false };
+    win.setPointerCapture(e.pointerId);
+    win.classList.add('pressed'); logoOL.style.transition = 'transform 100ms ease-out'; logoOL.style.transform = 'scale(.96)';
+    logoOL.classList.add('pressed');
+  });
+  win.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    const dx = (e.clientX - drag.x) / scale, dy = (e.clientY - drag.y) / scale;
+    if (!drag.moved && Math.hypot(dx, dy) > DBL_PX) { drag.moved = true; log('<b>F-03</b> 拖动 logo 窗：位置仅本次运行内有效（D2）'); }
+    if (drag.moved) { S.logoRect.x = drag.ox + dx; S.logoRect.y = drag.oy + dy; setWinRect(S.logoRect); }
+  });
+  win.addEventListener('pointerup', function (e) {
+    if (!drag) return;
+    const moved = drag.moved; drag = null;
+    win.classList.remove('pressed'); logoOL.classList.remove('pressed');
+    logoOL.style.transition = 'transform 200ms ' + (reduced() ? 'step-end' : 'cubic-bezier(.34,1.56,.64,1)'); logoOL.style.transform = 'scale(1)';
+    if (moved) { log('已移到新位置（' + Math.round(S.logoRect.x) + ', ' + Math.round(S.logoRect.y) + '）'); return; }
+    const now = performance.now();
+    if (now - lastLogo.t <= DBL_MS && Math.hypot(e.clientX - lastLogo.x, e.clientY - lastLogo.y) <= DBL_PX) { lastLogo.t = 0; startExpand('<b>F-04</b> 双击 logo'); }
+    else lastLogo = { t: now, x: e.clientX, y: e.clientY };
+  });
+  win.addEventListener('pointercancel', function () { if (drag) { drag = null; win.classList.remove('pressed'); logoOL.classList.remove('pressed'); logoOL.style.transform = 'scale(1)'; } });
+
+  // ---- 外部入口（F-05 / F-06）----
+  $('#tbApp').addEventListener('click', onTaskbar); $('#dkApp').addEventListener('click', onTaskbar);
+  $('#tbTray').addEventListener('click', onTray);
+  $('#bTaskbar').addEventListener('click', onTaskbar); $('#bTray').addEventListener('click', onTray);
+  $('#bHotkey').addEventListener('click', function () {
+    if (S.mode === 'logo') startExpand('<b>F-06</b> 显示/隐藏热键：logo 态 = 展开（D4）');
+    else if (!S.anim) log('展开态：热键 = 隐藏主窗（现状行为，本 demo 不演示隐藏）');
+  });
+  $('#bSecond').addEventListener('click', function () {
+    if (S.mode === 'logo') startExpand('<b>F-06</b> 二次启动 → 展开，随后处理启动参数');
+    else if (!S.anim) log('展开态：二次启动 = 显示主窗，无变化');
+  });
+  $('#bOpen').addEventListener('click', function () {
+    if (S.mode === 'logo') startExpand('<b>F-06</b> 打开文件 → 展开，文件在主窗中打开');
+    else if (!S.anim) log('展开态：打开「演示.txt」');
+  });
+  $('#bReset').addEventListener('click', function () { reset(); log('已重置 = 模拟重新启动：恒为展开态（F-09 / D6）'); });
+  function onTaskbar() {
+    if (S.anim) { log('<b>忽略</b>：动画进行中，任务栏/Dock 点击不响应（D7）'); return; }
+    if (S.mode === 'logo') startExpand('<b>F-05</b> ' + (S.platform === 'windows' ? '任务栏按钮点击' : 'Dock 图标点击') + ' → 展开');
+    else log('展开态：点任务栏/Dock = 系统默认行为，本设计不改');
+  }
+  function onTray() {
+    if (S.anim) { S.pend = '<b>F-06</b> 托盘「显示主窗」（动画中挂起）'; log('<b>挂起</b>：动画进行中，结束后立即展开'); return; }
+    if (S.mode === 'logo') startExpand('<b>F-06</b> 托盘「显示主窗」→ 展开');
+    else log('展开态：托盘显示主窗 = 已显示，无变化');
+  }
+
+  // ---- 控制项 ----
+  const cPlatform = $('#cPlatform'), cTheme = $('#cTheme'), cEffect = $('#cEffect'), cMotion = $('#cMotion'), cSidebar = $('#cSidebar'), cWin = $('#cWin');
+  function syncControls() {
+    const lock = S.mode !== 'expanded' || !!S.anim;
+    cSidebar.disabled = lock; cWin.disabled = lock;
+    cSidebar.value = String(S.mode === 'logo' && S.saved ? S.saved.sidebarW : S.sidebarW);
+    cWin.value = (S.mode === 'logo' && S.saved ? S.saved.max : S.max) ? 'max' : 'normal';
+  }
+  cPlatform.addEventListener('change', function () { setPlatform(cPlatform.value); });
+  cTheme.addEventListener('change', function () { setTheme(cTheme.value); });
+  cEffect.addEventListener('change', function () { setEffect(cEffect.value); });
+  cMotion.addEventListener('change', function () { S.motion = cMotion.value; root.dataset.motion = S.motion; log('减弱动态效果：' + (reduced() ? '开（全部直切）' : '关')); });
+  cSidebar.addEventListener('change', function () {
+    if (S.mode !== 'expanded' || S.anim) { syncControls(); return; }
+    S.sidebarW = parseInt(cSidebar.value, 10); relayout();
+    log(S.sidebarW === 0 ? '侧栏宽 0：logo 不显示，坍缩入口不可用（D8）' : '侧栏宽 ' + S.sidebarW + '：logo ' + logoCenter(S.R0, S.sidebarW).s.toFixed(1));
+  });
+  cWin.addEventListener('change', function () {
+    if (S.mode !== 'expanded' || S.anim) { syncControls(); return; }
+    S.max = cWin.value === 'max';
+    if (S.max) { NORMAL.x = S.R0.x; NORMAL.y = S.R0.y; S.R0 = workArea(); } else { S.R0 = { x: NORMAL.x, y: NORMAL.y, w: 1000, h: 640 }; }
+    relayout(); status(); log(S.max ? '窗口最大化：坍缩起点 = 最大化矩形（D3）' : '窗口还原');
+  });
+  function setPlatform(p) {
+    S.platform = p; root.dataset.platform = p;
+    if (S.mode === 'expanded' && !S.anim && S.max) { S.R0 = workArea(); relayout(); }
+    log('平台：' + (p === 'windows' ? 'Windows（系统圆角 8）' : 'macOS（系统圆角 16）'));
+  }
+  function setTheme(t) { S.theme = t; root.dataset.theme = t; log('主题：' + (t === 'dark' ? '深色' : '浅色') + (S.mode === 'logo' ? '，logo 态即时跟随' : '')); }
+  function setEffect(e) { S.effect = e; root.dataset.effect = e; log('窗口效果：' + cEffect.options[cEffect.selectedIndex].text + (S.mode === 'logo' ? '，logo 态即时跟随' : '')); }
+  function reset() {
+    S.anim = null; S.pend = null; S.saved = null; S.logoRect = null; S.mode = 'expanded'; S.max = false;
+    S.R0 = { x: NORMAL.x, y: NORMAL.y, w: 1000, h: 640 };
+    win.classList.remove('transitioning', 'logo-mode', 'pressed'); logoOL.classList.remove('pressed'); logoOL.style.transform = 'scale(1)';
+    content.style.display = 'block'; content.style.opacity = 1; tint.style.opacity = 0; hideTip();
+    relayout(); syncControls();
+  }
+
+  // ---- 舞台自适应 ----
+  function fit() {
+    const r = wrap.getBoundingClientRect();
+    scale = Math.max(0.3, Math.min((r.width - 24) / 1280, (r.height - 24) / 800, 1.15));
+    stageBox.style.width = (1280 * scale) + 'px'; stageBox.style.height = (800 * scale) + 'px';
+    stage.style.transform = 'scale(' + scale + ')';
+  }
+  window.addEventListener('resize', fit);
+
+  // ---- 初始化（含地址栏参数，供截图复核）----
+  function init() {
+    const q = new URLSearchParams(location.hash.slice(1));
+    const v = function (k, d) { return q.get(k) || d; };
+    const iv = function (x, d) { const n = parseInt(x, 10); return isNaN(n) ? d : n; };
+    const fv = function (x, d) { const n = parseFloat(x); return isNaN(n) ? d : n; };
+    root.dataset.platform = S.platform = v('p', 'macos');
+    root.dataset.theme = S.theme = v('t', 'light');
+    root.dataset.effect = S.effect = v('e', 'off');
+    root.dataset.motion = S.motion = v('m', 'full');
+    S.sidebarW = iv(v('sb', '200'), 200);
+    fit();
+    S.R0 = Object.assign({}, NORMAL); S.max = v('w', 'normal') === 'max';
+    if (S.max) S.R0 = workArea();
+    cPlatform.value = S.platform; cTheme.value = S.theme; cEffect.value = S.effect; cMotion.value = S.motion;
+    relayout(); syncControls(); status();
+    const st = v('st', 'expanded');
+    if (st !== 'expanded') {
+      // 先以「减动效」直切进 logo 态（不排动画帧），供冻结帧与自检使用
+      const m0 = S.motion;
+      S.motion = 'reduced'; startCollapse('自动');
+      S.motion = m0; root.dataset.motion = S.motion; cMotion.value = S.motion;
+      const dg = v('drag', '');
+      if (dg && S.logoRect) { const p = dg.split(','); S.logoRect.x += parseFloat(p[0]); S.logoRect.y += parseFloat(p[1]); setWinRect(S.logoRect); }
+      if (st === 'midc' && S.logoRect) { // 冻结在坍缩中途
+        const c = logoCenter(S.saved.R, S.saved.sidebarW);
+        layoutFor(S.saved.R, S.saved.sidebarW);
+        S.anim = { kind: 'collapse', t0: 0, Ra: Object.assign({}, S.saved.R), Rb: Object.assign({}, S.logoRect), Ca: { x: c.x, y: c.y }, Cb: center(S.logoRect), sa: c.s, sb: LOGO, k0: 1 };
+        win.classList.remove('logo-mode'); win.classList.add('transitioning');
+        const ft = fv(v('ft', '0.45'), 0.45); renderFrame(ft);
+        evEl.textContent = '冻结帧：坍缩 t=' + ft + '（内容淡出中，logo 钉住，边框向 logo 合拢）'; status();
+      } else if (st === 'mide' && S.logoRect) { // 冻结在展开中途（drag=dx,dy 模拟拖动后展开）
+        const R0 = S.saved.max ? workArea() : S.saved.R; const c = logoCenter(R0, S.saved.sidebarW);
+        layoutFor(R0, S.saved.sidebarW);
+        S.anim = { kind: 'expand', t0: 0, Ra: Object.assign({}, S.logoRect), Rb: R0, Ca: center(S.logoRect), Cb: { x: c.x, y: c.y }, sa: LOGO, sb: c.s, k0: 1 };
+        win.classList.remove('logo-mode'); win.classList.add('transitioning');
+        const ft = fv(v('ft', '0.5'), 0.5); renderFrame(ft);
+        evEl.textContent = '冻结帧：展开 t=' + ft + '（logo 飞回侧栏原位，内容后半段淡入）'; status();
+      } else if (st === 'selftest' && S.logoRect) { runSelfTest(); }
+      else { log('初始 = logo 态（地址栏参数）'); syncControls(); }
+    }
+  }
+  // 逻辑自检（无界面驱动，供 dump-dom 复核）：按序执行，每步等上一段动画走完
+  function runSelfTest() {
+    const ok = []; const chk = function (n, c) { ok.push((c ? 'PASS ' : 'FAIL ') + n); };
+    const near = function (a, b) { return Math.abs(a - b) < 0.6; };
+    const wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    const end = function () {
+      const pass = ok.filter(function (s) { return s.indexOf('PASS') === 0; }).length;
+      evEl.textContent = 'SELFTEST ' + pass + '/' + ok.length + '：' + ok.join('；'); status();
+    };
+    (async function () {
+      const R0 = Object.assign({}, S.saved.R);
+      const settle = async function () { let n = 0; while (S.anim && n < 160) { await wait(25); n++; } await wait(40); };
+      chk('1 logo 态窗口 72×72', S.mode === 'logo' && S.logoRect.w === 72 && S.logoRect.h === 72);
+      S.motion = 'reduced'; startExpand('t');
+      chk('2 减动效展开回坍缩前矩形', S.mode === 'expanded' && near(S.R0.x, R0.x) && near(S.R0.w, R0.w));
+      S.motion = 'full'; startCollapse('t'); chk('3 坍缩动画启动', !!S.anim && S.anim.kind === 'collapse');
+      onTray(); chk('4 动画中托盘请求被挂起', !!S.pend);
+      await settle();
+      chk('5 坍缩结束后挂起请求自动展开', S.mode === 'expanded' && !S.anim && !S.pend);
+      S.motion = 'reduced'; startCollapse('t');
+      chk('6 直切坍缩到 logo 态', S.mode === 'logo' && !!S.logoRect);
+      if (S.logoRect) { S.logoRect.x += 300; S.logoRect.y += 200; setWinRect(S.logoRect); }
+      startExpand('t');
+      chk('7 拖动后展开回原矩形', S.mode === 'expanded' && near(S.R0.x, R0.x) && near(S.R0.y, R0.y) && near(S.R0.w, R0.w) && near(S.R0.h, R0.h));
+      S.motion = 'full'; startCollapse('t');
+      const a0 = S.anim; let inside = true;
+      if (a0) for (let k = 0; k <= 10; k++) {
+        const e = ease(k / 10), R = lerpR(a0.Ra, a0.Rb, e), s = lerp(a0.sa, a0.sb, e);
+        const cx = lerp(a0.Ca.x, a0.Cb.x, e), cy = lerp(a0.Ca.y, a0.Cb.y, e);
+        if (cx - s / 2 < R.x - 0.01 || cy - s / 2 < R.y - 0.01 || cx + s / 2 > R.x + R.w + 0.01 || cy + s / 2 > R.y + R.h + 0.01) inside = false;
+      }
+      chk('8 坍缩全程 logo 在窗口内（边距恒正）', !!a0 && inside);
+      await settle();
+      chk('9 动画坍缩到位 72×72', S.mode === 'logo' && !S.anim && !!S.logoRect && S.logoRect.w === 72);
+      if (S.logoRect) { S.logoRect.x += 260; S.logoRect.y += 160; setWinRect(S.logoRect); }
+      startExpand('t'); await settle();
+      chk('10 动画展开（logo 飞回）到位', S.mode === 'expanded' && !S.anim && near(S.R0.x, R0.x) && near(S.R0.w, R0.w));
+      end();
+    })().catch(function (e) { evEl.textContent = 'SELFTEST 异常：' + e.message + '｜已过 ' + ok.join('；'); });
+  }
+  init();
+})();
+</script>
+</body>
+</html>
