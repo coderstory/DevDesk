@@ -19,7 +19,8 @@ add_library(devdesk_platform STATIC
     file_open_common.cpp
     terminal_launch_common.cpp          # 跨平台纯函数（三支之外，无条件编译）
     git/git_libgit2.cpp                 # libgit2 RAII 作用域 + 错误码映射（need:8 批次一）
-    git/git_repo.cpp                    # Repo：open/status/diff/isIgnored/blame，PIMPL 包 git_repository
+    git/git_repo.cpp                    # 生产 Repo：系统 git CLI 后端（POC-5），接口同 git_repo.h
+    git/git_repo_libgit2.cpp            # POC-5 对照用 Libgit2Repo（原 libgit2 实现，libgit2 移除后随删）
 )
 
 # 平台适配实现按平台选择编译（接口隔离：头文件平台无关，实现 *_win/_macos/_posix，
