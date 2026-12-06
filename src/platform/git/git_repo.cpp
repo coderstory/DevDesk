@@ -1,14 +1,13 @@
 // src/platform/git/git_repo.cpp
-// 生产 Repo 实现：POC-5 起改走系统 git 可执行文件（execCapture/ProcessRunner 同源），
-// 公共接口见 git_repo.h（open / status / diff / isIgnored / blame）。原 libgit2 实现
-// 迁到 git_repo_libgit2.cpp（类 Libgit2Repo，仅供差分对照，不入生产路径）。
+// 生产 Repo 实现：走系统 git 可执行文件（ProcessRunner 同源），公共接口见
+// git_repo.h（open / status / diff / isIgnored / blame）。
 //
-// 语义基线与原 libgit2 版逐条对齐（口径见 git_repo.h）：
+// 行为契约（口径见 git_repo.h）：
 //   status：porcelain v1 -z，untracked 目录整体一条不递归、submodule 内部排除、
 //           head→index 侧开 rename；ignored 不进 status；staged/unstaged 双侧同文件
 //           出两条（X 列 = staged，Y 列 = unstaged）。
 //   diff：raw -z 取 delta/路径/rename，patch 文本取 hunk/行；untracked 由 ls-files
-//         单独枚举后与 tracked delta 合并按路径排序（libgit2 单向量同序语义）。
+//         单独枚举后与 tracked delta 合并按路径排序。
 //   isIgnored：git check-ignore -q。
 // 平台差异全部经 platform::systemProcessRunner()（三平台拆文件实现），业务代码零平台宏。
 #include "platform/git/git_repo.h"
@@ -20,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-#include "platform/git/git_libgit2.h"  // pathToUtf8 / utf8ToPath（UTF-8 通道复用）
+#include "platform/git/git_paths.h"  // pathToUtf8 / utf8ToPath（UTF-8 通道复用）
 #include "platform/process_runner.h"
 
 namespace platform::git {
@@ -28,7 +27,7 @@ namespace platform::git {
 namespace {
 
 constexpr long kGitTimeoutMs = 30000;
-// 空树 OID（git 常量 4b825dc…）：unborn HEAD 时作为 diff 基准，等价 libgit2 空树。
+// 空树 OID（git 常量 4b825dc…）：unborn HEAD 时作为 diff 基准。
 constexpr const char* kEmptyTreeOid = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 struct GitRun {
@@ -43,8 +42,8 @@ struct GitRun {
 // 线程的 getcwd 竞争、把进程 cwd 搅成悬垂目录（实测：与 agent fs 用例同跑时 fs 全部
 // getcwd failed）。`-C` 只改子进程工作目录，线程安全、三平台一致。
 // --no-optional-locks：禁 git 隐式刷新/回写 index（status/diff 默认会在 stat cache
-// 落后时写 .git/index）。libgit2 原实现同样不写 index（GIT_STATUS_OPT_UPDATE_INDEX
-// 未开），FileWatcher 靠 index mtime 判定是否自触发——见 test_git_threads 恒 mtime 断言。
+// 落后时写 .git/index）。FileWatcher 靠 index mtime 判定是否自触发——见 test_git_threads
+// 恒 mtime 断言。
 core::Result<GitRun> runGit(const std::string& workdir, std::vector<std::string> args) {
     std::vector<std::string> argv;
     argv.reserve(args.size() + 4);
@@ -62,7 +61,7 @@ core::Result<GitRun> runGit(const std::string& workdir, std::vector<std::string>
     return core::Result<GitRun>::ok(std::move(out));
 }
 
-// 去掉尾部 '\n'/'\r'（与 libgit2 trimEol 同口径：content 不含行尾换行）。
+// 去掉尾部 '\n'/'\r'（content 不含行尾换行）。
 std::string trimEol(std::string s) {
     while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back();
     return s;
@@ -96,7 +95,7 @@ StatusKind kindFromWorkdirChar(char c) {
 
 bool isConflictPair(char x, char y) {
     if (x == 'U' || y == 'U') return true;
-    // DD / AA 也是 unmerged（libgit2 GIT_STATUS_CONFLICTED）
+    // DD / AA 也是 unmerged
     return (x == 'D' && y == 'D') || (x == 'A' && y == 'A');
 }
 
@@ -139,9 +138,8 @@ core::Result<StatusSnapshot> parseStatus(const std::string& raw) {
             snapshot.entries.push_back(std::move(e));
         }
     }
-    // 顺序对齐 libgit2：status 列表按路径 strcmp 排序（git status 是「tracked 组 +
-    // untracked 组」分块序，libgit2 是单向量全路径字节序）。stable 保同文件 staged
-    // 在前、unstaged 在后（双侧条目相邻，与 libgit2 单 entry 拆两条同序）。
+    // 统一排序：git status 是「tracked 组 + untracked 组」分块序，这里按路径字节序
+    // 全量重排。stable 保同文件 staged 在前、unstaged 在后（双侧条目相邻）。
     std::stable_sort(snapshot.entries.begin(), snapshot.entries.end(),
                      [](const StatusEntry& a, const StatusEntry& b) { return a.path < b.path; });
     return core::Result<StatusSnapshot>::ok(std::move(snapshot));
@@ -149,9 +147,9 @@ core::Result<StatusSnapshot> parseStatus(const std::string& raw) {
 
 // ---- diff ----
 
-// 行号推进 = libgit2 diff_update_lines 语义：按**内容里的 '\n' 个数**推进。关键差异：
-// 文件末行缺换行（patch 文本后跟 "\ No newline at end of file"）时该行内容不含 '\n'，
-// 行号推进 0——不能按「每行 +1」，否则缺尾换行文件行号漂移、与 libgit2 不等价。
+// 行号推进：按**内容里的 '\n' 个数**推进。关键：文件末行缺换行（patch 文本后跟
+// "\ No newline at end of file"）时该行内容不含 '\n'，行号推进 0——不能按「每行 +1」，
+// 否则缺尾换行文件行号漂移。
 struct LineCursor {
     int oldNo = 0;
     int newNo = 0;
@@ -163,8 +161,8 @@ int countNewlines(const std::string& raw) {
     return n;
 }
 
-// libgit2 的 origin 语义（diff_xdiff.c）：'+'/DEL_EOFNL('<') 只推进 new；
-// '-'/ADD_EOFNL('>') 只推进 old；' '/CONTEXT_EOFNL('=') 双推进。
+// origin 语义：'+'/DEL_EOFNL('<') 只推进 new；'-'/ADD_EOFNL('>') 只推进 old；
+// ' '/CONTEXT_EOFNL('=') 双推进。
 void pushLine(DiffHunk& cur, LineCursor& c, char origin, const std::string& raw) {
     const int n = countNewlines(raw);
     DiffLine dl;
@@ -181,7 +179,7 @@ void pushLine(DiffHunk& cur, LineCursor& c, char origin, const std::string& raw)
         c.oldNo += n;
         c.newNo += n;
     }
-    dl.content = trimEol(raw);  // 与 libgit2 同：只剥尾部 \r/\n
+    dl.content = trimEol(raw);  // 只剥尾部 \r/\n
     cur.lines.push_back(std::move(dl));
 }
 
@@ -262,7 +260,7 @@ void parsePatchSection(const std::string& text, size_t begin, size_t end, DiffPa
             pushLine(cur, cur2, origin, raw);
             lastOrigin = origin;
         } else if (origin == '\\') {
-            // libgit2 把该标记转成独立伪行 '>'/'<'/'='，content 原文
+            // 该标记转成独立伪行 '>'/'<'/'='，content 原文
             // "\n\\ No newline at end of file\n"（trimEol 后保留前导 '\n'）
             const char pseudo = lastOrigin == '-' ? '>' : (lastOrigin == '+' ? '<' : '=');
             pushLine(cur, cur2, pseudo, "\n\\ No newline at end of file\n");
@@ -419,7 +417,7 @@ core::Result<DiffResult> buildDiff(const std::filesystem::path& workdir, DiffBas
         result.patches.push_back(std::move(p));
     }
 
-    // untracked：libgit2 三基准里 TreeToIndex 不比工作区；其余两基准追加 untracked 条目
+    // untracked：TreeToIndex 基准不比工作区；其余两基准追加 untracked 条目
     if (basis != DiffBasis::TreeToIndex) {
         for (const auto& rel : listUntracked(cwd, pathFilter)) {
             DiffPatch p;
@@ -430,7 +428,7 @@ core::Result<DiffResult> buildDiff(const std::filesystem::path& workdir, DiffBas
         }
     }
 
-    // libgit2 单向量按路径 strcmp 排序 → 对合并结果同序重排
+    // 按路径字节序对合并结果重排
     std::stable_sort(result.patches.begin(), result.patches.end(),
                      [](const DiffPatch& a, const DiffPatch& b) {
                          return a.newPath < b.newPath;
@@ -441,8 +439,7 @@ core::Result<DiffResult> buildDiff(const std::filesystem::path& workdir, DiffBas
 // ---- 仓库头解析 ----
 
 // HEAD 可解析 → 返回 "HEAD" 交给 git diff HEAD；unborn → 空串（调用方换空树基准）。
-// 不用 commit oid：git diff <oid> 与 diff HEAD 对 worktree 等价，但 HEAD 更贴近 libgit2
-// 「tree of HEAD」语义（且免二次解析）。
+// 用 "HEAD" 而非 commit oid：git diff HEAD 对 worktree 语义直接（且免二次解析）。
 core::Result<std::string> resolveHead(const std::string& cwd) {
     auto r = runGit(cwd, {"rev-parse", "--verify", "-q", "HEAD"});
     if (r.isFail()) return core::Result<std::string>::fail(r.errorCode(), r.errorMessage());
