@@ -1,0 +1,48 @@
+diff --git a/deps/pcre2/CMakeLists.txt b/deps/pcre2/CMakeLists.txt
+index b68073980..48cef9d4f 100644
+--- a/deps/pcre2/CMakeLists.txt
++++ b/deps/pcre2/CMakeLists.txt
+@@ -69,26 +69,17 @@ set(PCRE2_SOURCES
+   pcre2_compile.c
+   pcre2_compile_cgroup.c
+   pcre2_compile_class.c
+-  pcre2_config.c
+   pcre2_context.c
+-  pcre2_convert.c
+-  pcre2_dfa_match.c
+   pcre2_error.c
+   pcre2_extuni.c
+   pcre2_find_bracket.c
+-  pcre2_maketables.c
+   pcre2_match.c
+   pcre2_match_data.c
+-  pcre2_match_next.c
+   pcre2_newline.c
+   pcre2_ord2utf.c
+-  pcre2_pattern_info.c
+   pcre2_script_run.c
+-  pcre2_serialize.c
+   pcre2_string_utils.c
+   pcre2_study.c
+-  pcre2_substitute.c
+-  pcre2_substring.c
+   pcre2_tables.c
+   pcre2_ucd.c
+   pcre2_valid_utf.c
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 318024d2f..907145a7f 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -161,9 +161,9 @@ list(APPEND LIBGIT2_DEPENDENCY_OBJECTS "$<TARGET_OBJECTS:reftable>")
+ add_subdirectory(libgit2)
+ add_subdirectory(util)
+ 
+-if(BUILD_CLI AND NOT CMAKE_SYSTEM_NAME MATCHES "iOS")
+-	add_subdirectory(cli)
+-endif()
++# cli/ 已删（need561）：DevDesk 只用库 API。BUILD_CLI 在父工程是普通变量，被本目录
++# cmake_minimum_required(3.5.1) 的 OLD policy scope 无视（与 BUILD_TESTS 同一坑），
++# CLI 一直白编。
+ 
+ # re-export these to the root so that peer projects (tests, fuzzers,
+ # examples) can use them
