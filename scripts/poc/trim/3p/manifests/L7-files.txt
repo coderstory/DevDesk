@@ -1,0 +1,7 @@
+third_party/libgit2/src/libgit2/apply.h
+third_party/libgit2/src/libgit2/blame.h
+third_party/libgit2/src/libgit2/blame_git.h
+third_party/libgit2/src/libgit2/diff_parse.h
+third_party/libgit2/src/libgit2/notes.h
+third_party/libgit2/src/libgit2/patch_parse.h
+third_party/libgit2/src/libgit2/reader.h
