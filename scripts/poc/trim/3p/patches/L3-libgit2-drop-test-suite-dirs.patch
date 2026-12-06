@@ -1,0 +1,32 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 81228acd3..816ee76c4 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -118,25 +118,8 @@ include(ExperimentalFeatures)
+ 
+ add_subdirectory(src)
+ 
+-if(BUILD_TESTS)
+-	enable_testing()
+-	add_subdirectory(tests)
+-endif()
+-
+-if(BUILD_BENCHMARKS)
+-	add_subdirectory(benchmarks)
+-endif()
+-
+-if(BUILD_EXAMPLES)
+-	add_subdirectory(examples)
+-endif()
+-
+-if(BUILD_FUZZERS)
+-	if((BUILD_TESTS OR BUILD_EXAMPLES) AND NOT USE_STANDALONE_FUZZERS)
+-		message(FATAL_ERROR "Cannot build the fuzzer and the tests or examples together")
+-	endif()
+-	add_subdirectory(fuzzers)
+-endif()
++# tests / benchmarks / examples / fuzzers 目录已删（need561：DevDesk 只用只读仓 API，
++# 四者 BUILD_* 恒 OFF 且不参与任何 DevDesk 构建；恢复上游该目录即可还原）。
+ 
+ 
+ # Export for people who use us as a dependency
