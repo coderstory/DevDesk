@@ -14,17 +14,33 @@ ROOT="$(cd "$SELF/../../../.." && pwd)"
 LAYER="${1:-}"
 DRY=0
 [ "${2:-}" = "--dry-run" ] && DRY=1
-case "$LAYER" in L3|L4|L6|all) ;; *) echo "用法: $0 <L3|L4|L6|all> [--dry-run]" >&2; exit 2 ;; esac
+case "$LAYER" in L3|L4|L6|L7|all) ;; *) echo "用法: $0 <L3|L4|L6|L7|all> [--dry-run]" >&2; exit 2 ;; esac
 
 apply_layer() {
-    local layer="$1" dirs="$SELF/manifests/$layer-dirs.txt"
-    [ -f "$dirs" ] || { echo "[$layer] 无 dirs 清单，跳过"; return 0; }
+    local layer="$1"
+    # L3/L4 以 *-dirs.txt 为准（*-files.txt 是审计用逐文件清单，含根 CMakeLists.txt，不可执行）；
+    # L6/L7 无 dirs 清单，按 *-files.txt 逐文件删；base 为清单路径基准目录
+    local base="$ROOT"
+    case "$layer" in L3|L6) base="$ROOT/third_party/libgit2" ;; esac
+    local dirs="$SELF/manifests/$layer-dirs.txt" files="$SELF/manifests/$layer-files.txt"
+    if [ -f "$dirs" ]; then
     while IFS= read -r p; do
         [ -z "$p" ] && continue
         case "$p" in \#*) continue ;; esac
         [ -e "$ROOT/$p" ] || continue
         if [ "$DRY" = "1" ]; then echo "[$layer][dry] rm -rf $p"; else echo "[$layer] rm -rf $p"; rm -rf "${ROOT:?}/$p"; fi
     done < "$dirs"
+    elif [ -f "$files" ]; then
+    while IFS= read -r p; do
+        [ -z "$p" ] && continue
+        case "$p" in \#*) continue ;; esac
+        p="${p%\"}"; p="${p#\"}"
+        [ -e "$base/$p" ] || continue
+        if [ "$DRY" = "1" ]; then echo "[$layer][dry] rm $p"; else echo "[$layer] rm $p"; rm -f "$base/$p"; fi
+    done < "$files"
+    else
+        echo "[$layer] 无清单，跳过"; return 0
+    fi
     for patch in "$SELF"/patches/"$layer"-*.patch; do
         [ -e "$patch" ] || continue
         # patch 的 a/ b/ 前缀以对应子树根为基准：路径里带 third_party/libgit2/ 的，去该子模块内应用
@@ -41,7 +57,7 @@ apply_layer() {
 }
 
 if [ "$LAYER" = "all" ]; then
-    for l in L3 L4 L6; do apply_layer "$l" || exit 1; done
+    for l in L3 L4 L6 L7; do apply_layer "$l" || exit 1; done
 else
     apply_layer "$LAYER" || exit 1
 fi
