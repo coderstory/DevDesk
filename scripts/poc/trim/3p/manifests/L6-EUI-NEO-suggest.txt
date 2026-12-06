@@ -1,0 +1,27 @@
+# EUI-NEO/3rd 未拉取成员（本棒不建议/不执行删除，EUI-NEO 归另一棒）
+# 依据 recon WP1-app-link-not-pulled.txt NOWHERE 项（app+测试均未链入）
+# path	total	code
+EUI-NEO/3rd/freetype/src/base/ftstroke.c	2404	1641
+EUI-NEO/3rd/libpng-1.6.43/pngpread.c	1105	811
+EUI-NEO/3rd/freetype/src/base/ftglyph.c	912	577
+EUI-NEO/3rd/zlib-1.3.1/infback.c	629	480
+EUI-NEO/3rd/zlib-1.3.1/gzwrite.c	632	442
+EUI-NEO/3rd/zlib-1.3.1/gzlib.c	583	430
+EUI-NEO/3rd/zlib-1.3.1/gzread.c	603	395
+EUI-NEO/3rd/freetype/src/bzip2/ftbzip2.c	536	339
+EUI-NEO/3rd/freetype/src/base/ftbbox.c	543	240
+EUI-NEO/3rd/freetype/src/base/ftpfr.c	153	90
+EUI-NEO/3rd/freetype/src/base/ftsynth.c	181	86
+EUI-NEO/3rd/freetype/src/base/ftgxval.c	142	79
+EUI-NEO/3rd/freetype/src/base/fttype1.c	127	69
+EUI-NEO/3rd/freetype/src/base/ftcid.c	118	64
+EUI-NEO/3rd/freetype/src/base/ftotval.c	91	53
+EUI-NEO/3rd/zlib-1.3.1/uncompr.c	86	53
+EUI-NEO/3rd/freetype/src/base/ftbdf.c	91	44
+EUI-NEO/3rd/zlib-1.3.1/compress.c	76	42
+EUI-NEO/3rd/freetype/src/base/ftgasp.c	61	28
+EUI-NEO/3rd/freetype/src/base/ftfstype.c	62	25
+EUI-NEO/3rd/freetype/src/base/ftwinfnt.c	53	21
+EUI-NEO/3rd/freetype/src/base/ftpatent.c	51	20
+EUI-NEO/3rd/zlib-1.3.1/gzclose.c	24	12
+EUI-NEO/3rd/freetype/src/cache/ftcache.c	32	9
