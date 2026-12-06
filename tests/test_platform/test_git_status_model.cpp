@@ -12,7 +12,7 @@
 #include "git_fixture.h"
 #include "module_git/git_change_list_model.h"
 #include "module_git/git_colors.h"
-#include "platform/git/git_libgit2.h"
+#include "platform/git/git_paths.h"
 #include "platform/git/git_repo.h"
 
 #include <filesystem>
@@ -26,7 +26,6 @@ using module::git::GitColors;
 using module::git::gitColors;
 using module::git::statusBadgeLetter;
 using module::git::ChangeViewMode;
-using platform::git::Libgit2Scope;
 using platform::git::Repo;
 using platform::git::StatusEntry;
 using platform::git::StatusKind;
@@ -204,7 +203,6 @@ REGISTER_TEST(gitStatusModelHeaderAndBadge, "组头行文案计数（已暂存/�
 })
 
 REGISTER_TEST(gitStatusModelRealRepoStatus, "真仓 status（platform 层回归，模型无关）：修改/新增/删除/重命名四态全链", {
-    Libgit2Scope scope;
     fs::path dir;
     const bool ok = [&]() -> bool {
         dir = test_support::makeTempDir("devdesk_git_status_", "real");
@@ -222,28 +220,9 @@ REGISTER_TEST(gitStatusModelRealRepoStatus, "真仓 status（platform 层回归�
         std::error_code ec;
         fs::remove(dir / "删除我.txt", ec);
         writeTextFile(dir / "新文件.txt", "new\n");
-        // staged rename：git2 API——index 删旧名加新名（内容同 → RENAMES 检出 R）
+        // staged rename：index 删旧名加新名（内容同 → rename 检出 R）
         {
-            git_repository* repo = nullptr;
-            git_fixture::checkRc(git_repository_open_ext(
-                &repo, platform::git::pathToUtf8(dir).c_str(),
-                GIT_REPOSITORY_OPEN_NO_SEARCH, nullptr), "open");
-            git_index* index = nullptr;
-            git_fixture::checkRc(git_repository_index(&index, repo), "index");
-            git_fixture::checkRc(git_index_remove_bypath(index, "旧名.txt"),
-                                 "remove");
-            // 写一条新路径同内容条目（改名：旧名删 + 新名加 → RENAMES 检出 R）
-            git_index_entry e{};
-            e.path = "新名.txt";
-            e.mode = GIT_FILEMODE_BLOB;
-            git_oid oid{};
-            git_fixture::checkRc(git_blob_create_from_buffer(
-                &oid, repo, "ren-1\n", 6), "blob");
-            e.id = oid;
-            git_fixture::checkRc(git_index_add(index, &e), "add");
-            git_fixture::checkRc(git_index_write(index), "write");
-            git_index_free(index);
-            git_repository_free(repo);
+            git_fixture::stageRename(dir, "旧名.txt", "新名.txt");
             // workdir 同步去掉旧名（git mv 语义）：否则 旧名.txt 以 untracked 残留，
             // 与同内容 index 删除侧再配成第二组 rename，淹没 sawDeleted
             fs::remove(dir / "旧名.txt", ec);
