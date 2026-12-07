@@ -6,12 +6,12 @@
 
 ```sh
 git fetch --all --prune && git pull --ff-only     # dev → 23da514b 或更新
-git submodule update --init                        # EUI-NEO → e3a3df3（本轮有 fork 新提交，必拉）
+git submodule update --init                        # 仅 third_party（need#561 起 EUI-NEO 已 vendor 进仓，随主仓检出）
 bash scripts/build-test-run.sh                     # 全量，预期 2116+ 例 0 红
 ```
 
 - CI 状态：mac 侧收工时终轮在飞（head=23da514b），GitHub Actions 双平台；红绿用 `gh run list --branch dev` 查。此前已知绿证：run 41566653833（双平台 success 含 ASan 档）。
-- EUI-NEO 跨仓纪律不变：先推 fork（本仓 origin 即 coderstory/EUI-NEO）再推 DevDesk。
+- EUI-NEO 跨仓纪律（历史口径）：当时先推 fork 再推 DevDesk；need#561 vendor 化后 EUI-NEO 随主仓提交，此顺序不再适用。
 
 ## 2. 今日 mac 侧完成（commit 链，全部已推）
 

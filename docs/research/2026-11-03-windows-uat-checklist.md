@@ -6,7 +6,7 @@
 
 ```sh
 git fetch --all --prune && git pull --ff-only
-git submodule update --init
+git submodule update --init                       # 仅 third_party（EUI-NEO 已 vendor 进仓）
 bash scripts/build-test-run.sh          # 全量，预期 Total≈2095+、Failed 0
 ```
 

@@ -1,0 +1,13 @@
+third_party/libgit2/src/libgit2/transports/winhttp.c	1281
+third_party/libgit2/src/libgit2/transports/http.c	574
+third_party/libgit2/src/libgit2/streams/schannel.c	566
+third_party/libgit2/src/util/unix/process.c	521
+third_party/libgit2/src/libgit2/transports/ssh_exec.c	295
+third_party/libgit2/src/libgit2/streams/stransport.c	272
+third_party/libgit2/src/libgit2/transports/auth_sspi.c	267
+third_party/libgit2/src/libgit2/streams/openssl_dynamic.c	254
+third_party/libgit2/src/libgit2/transports/auth_ntlmclient.c	166
+third_party/libgit2/src/libgit2/streams/openssl_legacy.c	145
+third_party/libgit2/src/libgit2/transports/ssh.c	65
+third_party/libgit2/src/libgit2/transports/credential_helpers.c	38
+third_party/libgit2/src/util/allocators/win32_leakcheck.c	34

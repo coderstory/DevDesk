@@ -10,7 +10,7 @@
 ```sh
 cd <DevDesk 仓库>
 git fetch --all --prune && git pull --ff-only     # dev ← origin/dev（HEAD 应为 be7babd8 或更新）
-git submodule update --init                        # EUI-NEO ← fork/main
+git submodule update --init                        # 仅 third_party（need#561 起 EUI-NEO 已 vendor 进仓）
 bash scripts/build-test-run.sh                     # 首次完整档（会 configure，Windows 上约 10-20 分钟）
 ```
 

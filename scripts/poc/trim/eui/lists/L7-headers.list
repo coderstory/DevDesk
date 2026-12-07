@@ -1,0 +1,5 @@
+3rd/freetype/include/freetype/ftchapters.h
+include/eui/accessibility.h
+include/eui/dsl_image.h
+include/eui/dsl_loader.h
+include/eui_neo.h

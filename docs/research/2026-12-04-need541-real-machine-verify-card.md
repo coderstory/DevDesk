@@ -13,11 +13,10 @@
 ### 1.1 前置：同步与构建
 
 ```sh
-# 1) 同步远端（AGENTS.md §二：不锁 submodule 指针，取 fork/main 最新）
+# 1) 同步远端（AGENTS.md §二：EUI-NEO 已 vendor 进仓，随主仓同批更新）
 git fetch --all --prune
 git pull --ff-only
-git submodule update --init --remote -- EUI-NEO
-git -C EUI-NEO log --oneline -1        # 记录实际 HEAD，写进证据 meta
+git -C EUI-NEO log --oneline -1        # 记录实际 HEAD（与 DevDesk 同一检出），写进证据 meta
 
 # 2) 编探针（单目标；--target 必须配 --no-test）
 bash scripts/build-test-run.sh --probes-on --target logo_collapse_win_probe --no-test --no-run

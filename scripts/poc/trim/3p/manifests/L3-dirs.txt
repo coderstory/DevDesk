@@ -1,0 +1,12 @@
+third_party/libgit2/tests
+third_party/libgit2/benchmarks
+third_party/libgit2/examples
+third_party/libgit2/fuzzers
+third_party/libgit2/deps/clar
+third_party/libgit2/deps/winhttp
+third_party/libgit2/docs
+third_party/libgit2/ci
+third_party/libgit2/script
+third_party/libgit2/.github
+third_party/libgit2/.devcontainer
+third_party/libgit2/.vscode
